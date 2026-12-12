@@ -38,14 +38,11 @@ void main(void)
 
 	// set a starting point on the screen
 	// vram_adr(NTADR_A(x,y));
-	vram_adr(NTADR_A(10, 14)); // screen is 32 x 30 tiles
+	vram_adr(NTADR_A(0, 1)); // screen is 32 x 30 tiles
 
-	i = 0;
-	while (text[i])
-	{
-		vram_put(text[i]); // this pushes 1 char to the screen
-		++i;
-	}
+	vram_write(text, sizeof(text));
+	vram_write(text, sizeof(text));
+	vram_write(text, sizeof(text));
 
 	// vram_adr and vram_put only work with screen off
 	// NOTE, you could replace everything between i = 0; and here with...
