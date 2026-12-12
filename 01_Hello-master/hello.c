@@ -21,7 +21,7 @@
 
 unsigned char i;
 
-const unsigned char text[] = "Hello World!"; // zero terminated c string
+const unsigned char text[] = "Hello Roxi!"; // zero terminated c string
 
 const unsigned char palette[] = {
 	BLACK, DK_GY, LT_GY, WHITE,
@@ -38,10 +38,8 @@ void main(void)
 
 	// set a starting point on the screen
 	// vram_adr(NTADR_A(x,y));
-	vram_adr(NTADR_A(0, 1)); // screen is 32 x 30 tiles
+	vram_adr(NTADR_A(6, 14)); // screen is 32 x 30 tiles
 
-	vram_write(text, sizeof(text));
-	vram_write(text, sizeof(text));
 	vram_write(text, sizeof(text));
 
 	// vram_adr and vram_put only work with screen off
