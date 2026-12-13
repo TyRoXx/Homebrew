@@ -20,9 +20,8 @@
 #define KL_FIELD_HEIGHT 16
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
-#define KL_AUTO_FALLING_INTERVAL 30
-#define KL_MANUAL_MOVE_INTERVAL 15
-#define KL_INPUT_QUEUE_SIZE 5
+#define KL_AUTO_FALLING_INTERVAL 24
+#define KL_MANUAL_MOVE_INTERVAL 8
 
 typedef struct
 {
@@ -50,7 +49,7 @@ kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
 bool is_moving_manually = false;
-kl_timespan next_manual_move_time = 0;
+kl_timespan next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
 uint8_t previous_pad_state = 0;
 
 uint8_t update_list[] = {
@@ -186,7 +185,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		else
 		{
 			is_moving_manually = false;
-			next_manual_move_time = 0;
+			next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
 		}
 		break;
 	}
@@ -195,7 +194,8 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
-	update_logic(&game_state, pad);
+	const uint8_t pad_new = get_pad_new(0);
+	update_logic(&game_state, pad | pad_new);
 }
 
 void wait_for_vram_update(const uint8_t *update_list)
