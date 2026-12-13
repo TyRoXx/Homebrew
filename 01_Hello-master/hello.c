@@ -14,12 +14,6 @@
 #define WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
-#pragma bss - name(push, "ZEROPAGE")
-
-// GLOBAL VARIABLES
-// all variables should be global for speed
-// zeropage global is even faster
-
 uint16_t frame_counter = 0;
 
 uint8_t update_list[] = {
