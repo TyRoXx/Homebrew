@@ -22,7 +22,7 @@ uint8_t update_list[] = {
 	// length of NT_UPD_HORZ data
 	12,
 	// data
-	'F', 'r', 'a', 'm', 'e', ':', ' ', ' ', ' ', ' ', ' ', ' ',
+	' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
 void write_vram_update_header(uint8_t *update_list, uint8_t x, uint8_t y)
@@ -65,6 +65,46 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
+void print_frame_counter(void)
+{
+	uint8_t i;
+	write_vram_update_header(update_list, 0, 1);
+	update_list[3] = 'F';
+	update_list[4] = 'r';
+	update_list[5] = 'a';
+	update_list[6] = 'm';
+	update_list[7] = 'e';
+	update_list[8] = ':';
+	update_list[9] = ' ';
+	++frame_counter;
+	for (i = 10; i < 15; ++i)
+	{
+		update_list[i] = ' ';
+	}
+	format_u16((char *)&update_list[10], frame_counter);
+	ppu_wait_nmi();
+	set_vram_update(update_list);
+}
+
+void print_hello(void)
+{
+	write_vram_update_header(update_list, 0, 3);
+	update_list[3] = 'H';
+	update_list[4] = 'e';
+	update_list[5] = 'l';
+	update_list[6] = 'l';
+	update_list[7] = 'o';
+	update_list[8] = ' ';
+	update_list[9] = 'R';
+	update_list[10] = 'o';
+	update_list[11] = 'x';
+	update_list[12] = 'i';
+	update_list[13] = '!';
+	update_list[14] = ' ';
+	ppu_wait_nmi();
+	set_vram_update(update_list);
+}
+
 void main(void)
 {
 	ppu_off();
@@ -73,15 +113,7 @@ void main(void)
 
 	while (1)
 	{
-		uint8_t i;
-		ppu_wait_nmi(); // wait one frame
-		write_vram_update_header(update_list, 0, 1);
-		++frame_counter;
-		for (i = 10; i < 15; ++i)
-		{
-			update_list[i] = ' ';
-		}
-		format_u16((char *)&update_list[10], frame_counter);
-		set_vram_update(update_list);
+		print_frame_counter();
+		print_hello();
 	}
 }
