@@ -21,7 +21,7 @@
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_AUTO_FALLING_INTERVAL 24
-#define KL_MANUAL_MOVE_INTERVAL 8
+#define KL_MANUAL_MOVE_INTERVAL 10
 #define KL_MAX_PIECE_WIDTH 4
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
@@ -502,9 +502,10 @@ void handle_input(void)
 
 void wait_for_vram_update(const uint8_t *update_list)
 {
-	ppu_wait_nmi();
-	++frame_counter;
 	set_vram_update(update_list);
+	ppu_wait_nmi();
+	set_vram_update(NULL);
+	++frame_counter;
 	handle_input();
 }
 
