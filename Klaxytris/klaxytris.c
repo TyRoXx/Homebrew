@@ -67,6 +67,7 @@ kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
 bool is_moving_manually = false;
 kl_timespan next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+bool is_rotate_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
 
@@ -96,6 +97,18 @@ static const kl_shape t_shape = {
 	 1, 1, 1, 0,
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
+
+void rotate_shape(const kl_shape *src, kl_shape *dst)
+{
+	uint8_t x, y;
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			dst->cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+		}
+	}
+}
 
 uint8_t *write_vram_update_header(uint8_t payload_size, uint8_t x, uint8_t y)
 {
@@ -238,6 +251,20 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 	return true;
 }
 
+void rotate_piece(kl_visible_state *visible)
+{
+	kl_shape rotated;
+	kl_falling_piece test_piece;
+	test_piece = visible->falling_piece;
+	rotate_shape(&visible->falling_piece.shape, &rotated);
+	test_piece.shape = rotated;
+	if (has_collision(&visible->field, &test_piece))
+	{
+		return;
+	}
+	visible->falling_piece.shape = rotated;
+}
+
 void fall_one_line(kl_visible_state *visible)
 {
 	if (try_move(visible, 0, 1))
@@ -309,6 +336,18 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			{
 				is_moving_manually = false;
 				next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+			}
+			if (pad & PAD_B)
+			{
+				if (!is_rotate_button_down)
+				{
+					is_rotate_button_down = true;
+					rotate_piece(visible);
+				}
+			}
+			else
+			{
+				is_rotate_button_down = false;
 			}
 			break;
 		}
