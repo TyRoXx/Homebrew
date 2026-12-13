@@ -17,7 +17,7 @@
 
 #define KL_BLOCK_CHAR '#'
 #define KL_FIELD_WIDTH 10
-#define KL_FIELD_HEIGHT 16
+#define KL_FIELD_HEIGHT 20
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_AUTO_FALLING_INTERVAL 24
@@ -67,7 +67,8 @@ kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
 bool is_moving_manually = false;
 kl_timespan next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
-bool is_rotate_button_down = false;
+bool is_rotate_left_button_down = false;
+bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
 
@@ -163,7 +164,7 @@ void normalize_shape(const kl_shape *src, kl_shape *dst)
 	}
 }
 
-void rotate_shape(const kl_shape *src, kl_shape *dst)
+void rotate_shape(const kl_shape *src, kl_shape *dst, bool rotate_left)
 {
 	uint8_t x, y;
 	kl_shape rotated;
@@ -173,7 +174,14 @@ void rotate_shape(const kl_shape *src, kl_shape *dst)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			rotated.cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+			if (rotate_left)
+			{
+				rotated.cells[(KL_MAX_PIECE_WIDTH - 1 - x) * KL_MAX_PIECE_HEIGHT + y] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+			}
+			else
+			{
+				rotated.cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+			}
 		}
 	}
 	normalize_shape(&rotated, dst);
@@ -332,12 +340,12 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 	return true;
 }
 
-void rotate_piece(kl_visible_state *visible)
+void rotate_piece(kl_visible_state *visible, bool rotate_left)
 {
 	kl_shape rotated;
 	kl_falling_piece test_piece;
 	test_piece = visible->falling_piece;
-	rotate_shape(&visible->falling_piece.shape, &rotated);
+	rotate_shape(&visible->falling_piece.shape, &rotated, rotate_left);
 	test_piece.shape = rotated;
 	if (has_collision(&visible->field, &test_piece))
 	{
@@ -418,17 +426,29 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 				is_moving_manually = false;
 				next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
 			}
-			if (pad & PAD_B)
+			if (pad & PAD_A)
 			{
-				if (!is_rotate_button_down)
+				if (!is_rotate_right_button_down)
 				{
-					is_rotate_button_down = true;
-					rotate_piece(visible);
+					is_rotate_right_button_down = true;
+					rotate_piece(visible, false);
 				}
 			}
 			else
 			{
-				is_rotate_button_down = false;
+				is_rotate_right_button_down = false;
+			}
+			if (pad & PAD_B)
+			{
+				if (!is_rotate_left_button_down)
+				{
+					is_rotate_left_button_down = true;
+					rotate_piece(visible, true);
+				}
+			}
+			else
+			{
+				is_rotate_left_button_down = false;
 			}
 			break;
 		}
