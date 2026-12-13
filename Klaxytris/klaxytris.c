@@ -46,9 +46,10 @@ typedef struct
 
 typedef struct
 {
-	bool is_game_over;
 	kl_falling_piece falling_piece;
 	kl_field field;
+	uint16_t score;
+	bool is_game_over;
 } kl_visible_state;
 
 typedef uint8_t kl_timespan;
@@ -312,17 +313,17 @@ void wait_for_vram_update(const uint8_t *update_list)
 	handle_input();
 }
 
-void print_frame_counter(void)
+void print_score(uint16_t score)
 {
 	uint8_t *const payload = write_vram_update_header(12, 0, 1);
-	payload[0] = 'F';
-	payload[1] = 'r';
-	payload[2] = 'a';
-	payload[3] = 'm';
+	payload[0] = 'S';
+	payload[1] = 'c';
+	payload[2] = 'o';
+	payload[3] = 'r';
 	payload[4] = 'e';
 	payload[5] = ':';
 	memfill(&payload[6], ' ', 6);
-	format_u16((char *)&payload[7], frame_counter);
+	format_u16((char *)&payload[7], score);
 	wait_for_vram_update(update_list);
 }
 
@@ -391,12 +392,12 @@ void main(void)
 	spawn_piece(&game_state);
 	while (1)
 	{
-		print_frame_counter();
 		game_state_snapshot_for_printing = game_state;
 		if (game_state.is_game_over)
 		{
 			print_game_over();
 		}
+		print_score(game_state_snapshot_for_printing.score);
 		print_field(&game_state_snapshot_for_printing);
 		print_field_borders();
 	}
