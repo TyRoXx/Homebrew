@@ -44,12 +44,19 @@ typedef struct
 	kl_shape shape;
 } kl_falling_piece;
 
+typedef enum
+{
+	KL_SCREEN_START,
+	KL_SCREEN_GAME,
+	KL_SCREEN_GAME_OVER
+} kl_screen;
+
 typedef struct
 {
+	kl_screen current_screen;
 	kl_falling_piece falling_piece;
 	kl_field field;
 	uint16_t score;
-	bool is_game_over;
 } kl_visible_state;
 
 typedef uint8_t kl_timespan;
@@ -197,7 +204,7 @@ void spawn_piece(kl_visible_state *visible)
 	pop_next_shape(&new_piece.shape);
 	if (has_collision(&game_state.field, &new_piece))
 	{
-		visible->is_game_over = true;
+		visible->current_screen = KL_SCREEN_GAME_OVER;
 		return;
 	}
 	visible->falling_piece = new_piece;
@@ -243,53 +250,70 @@ void fall_one_line(kl_visible_state *visible)
 
 void update_logic(kl_visible_state *visible, uint8_t pad)
 {
-	const kl_timespan delta = 1;
-	next_auto_fall_time += delta;
-	if (is_moving_manually)
+	switch (visible->current_screen)
 	{
-		next_manual_move_time += delta;
-	}
-	for (;;)
-	{
-		if (next_auto_fall_time >= KL_AUTO_FALLING_INTERVAL)
+	case KL_SCREEN_START:
+	case KL_SCREEN_GAME_OVER:
+		if ((pad & PAD_START) || (pad & PAD_A))
 		{
-			fall_one_line(visible);
-			next_auto_fall_time -= KL_AUTO_FALLING_INTERVAL;
-			continue;
+			visible->current_screen = KL_SCREEN_GAME;
+			visible->score = 0;
+			memfill(visible->field.cells, 0, sizeof(visible->field.cells));
+			spawn_piece(visible);
+			break;
 		}
-		if (pad & PAD_DOWN)
+	case KL_SCREEN_GAME:
+	{
+		const kl_timespan delta = 1;
+		next_auto_fall_time += delta;
+		if (is_moving_manually)
 		{
-			is_moving_manually = true;
-			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			next_manual_move_time += delta;
+		}
+		for (;;)
+		{
+			if (next_auto_fall_time >= KL_AUTO_FALLING_INTERVAL)
 			{
 				fall_one_line(visible);
-				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				next_auto_fall_time -= KL_AUTO_FALLING_INTERVAL;
+				continue;
 			}
-		}
-		else if (pad & PAD_LEFT)
-		{
-			is_moving_manually = true;
-			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			if (pad & PAD_DOWN)
 			{
-				try_move(visible, -1, 0);
-				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				is_moving_manually = true;
+				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+				{
+					fall_one_line(visible);
+					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				}
 			}
-		}
-		else if (pad & PAD_RIGHT)
-		{
-			is_moving_manually = true;
-			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			else if (pad & PAD_LEFT)
 			{
-				try_move(visible, 1, 0);
-				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				is_moving_manually = true;
+				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+				{
+					try_move(visible, -1, 0);
+					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				}
 			}
-		}
-		else
-		{
-			is_moving_manually = false;
-			next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+			else if (pad & PAD_RIGHT)
+			{
+				is_moving_manually = true;
+				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+				{
+					try_move(visible, 1, 0);
+					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+				}
+			}
+			else
+			{
+				is_moving_manually = false;
+				next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+			}
+			break;
 		}
 		break;
+	}
 	}
 }
 
@@ -297,11 +321,6 @@ void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
 	const uint8_t pad_new = get_pad_new(0);
-	if (!has_seeded_rng && (pad != 0))
-	{
-		set_rand((frame_counter << 8) | pad);
-		has_seeded_rng = true;
-	}
 	update_logic(&game_state, pad | pad_new);
 }
 
@@ -343,18 +362,20 @@ void print_field_borders(void)
 	print_field_border(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
 }
 
-void print_game_over(void)
+void print_start_screen(void)
 {
-	uint8_t *const payload = write_vram_update_header(9, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y);
-	payload[0] = 'G';
-	payload[1] = 'a';
-	payload[2] = 'm';
-	payload[3] = 'e';
-	payload[4] = ' ';
-	payload[5] = 'O';
-	payload[6] = 'v';
-	payload[7] = 'e';
-	payload[8] = 'r';
+	uint8_t *const payload = write_vram_update_header(11, 10, 13);
+	payload[0] = 'P';
+	payload[1] = 'r';
+	payload[2] = 'e';
+	payload[3] = 's';
+	payload[4] = 's';
+	payload[5] = ' ';
+	payload[6] = 'S';
+	payload[7] = 't';
+	payload[8] = 'a';
+	payload[9] = 'r';
+	payload[10] = 't';
 	wait_for_vram_update(update_list);
 }
 
@@ -389,16 +410,25 @@ void main(void)
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
-	spawn_piece(&game_state);
 	while (1)
 	{
 		game_state_snapshot_for_printing = game_state;
-		if (game_state.is_game_over)
+		switch (game_state_snapshot_for_printing.current_screen)
 		{
-			print_game_over();
+		case KL_SCREEN_START:
+			print_start_screen();
+			break;
+		case KL_SCREEN_GAME_OVER:
+		case KL_SCREEN_GAME:
+			if (!has_seeded_rng)
+			{
+				set_rand(frame_counter);
+				has_seeded_rng = true;
+			}
+			print_score(game_state_snapshot_for_printing.score);
+			print_field(&game_state_snapshot_for_printing);
+			print_field_borders();
+			break;
 		}
-		print_score(game_state_snapshot_for_printing.score);
-		print_field(&game_state_snapshot_for_printing);
-		print_field_borders();
 	}
 }
