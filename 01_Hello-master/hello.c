@@ -34,6 +34,33 @@ const uint8_t palette[] = {
 	0, 0, 0, 0,
 	0, 0, 0, 0};
 
+/// @brief Format a 16-bit unsigned integer as a decimal string. No leading zeros are added.
+/// @param output
+/// @param value
+/// @return pointer to the end of the formatted string
+char *format_u16(char *output, uint16_t value)
+{
+	uint16_t divisor = 10000;
+	uint8_t leading_zero = 1;
+	if (value == 0)
+	{
+		*output++ = '0';
+		return output;
+	}
+	while (divisor > 0)
+	{
+		uint8_t digit = value / divisor;
+		if (digit != 0 || !leading_zero)
+		{
+			*output++ = '0' + digit;
+			leading_zero = 0;
+		}
+		value %= divisor;
+		divisor /= 10;
+	}
+	return output;
+}
+
 void main(void)
 {
 	ppu_off();		 // screen off
@@ -42,24 +69,14 @@ void main(void)
 
 	while (1)
 	{
+		uint8_t i;
 		ppu_wait_nmi(); // wait one frame
 		++frame_counter;
-		decimal_value = frame_counter;
-		update_list[7] = '0' + decimal_value % 10;
-		decimal_value /= 10;
-		update_list[6] = '0' + decimal_value % 10;
-		decimal_value /= 10;
-		update_list[5] = '0' + decimal_value % 10;
-		decimal_value /= 10;
-		update_list[4] = '0' + decimal_value % 10;
-		decimal_value /= 10;
-		update_list[3] = '0' + decimal_value % 10;
-		update_list[8] = ' ';
-		update_list[9] = ' ';
-		update_list[10] = ' ';
-		update_list[11] = ' ';
-		update_list[12] = ' ';
-		update_list[13] = ' ';
+		for (i = 3; i < 14; ++i)
+		{
+			update_list[i] = ' ';
+		}
+		format_u16((char *)&update_list[3], frame_counter);
 		set_vram_update(update_list);
 	}
 }
