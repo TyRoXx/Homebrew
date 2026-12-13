@@ -16,15 +16,16 @@
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
 #define KL_BLOCK_CHAR '#'
-#define KL_FIELD_WIDTH 4
-#define KL_FIELD_HEIGHT 20
+#define KL_FIELD_WIDTH 10
+#define KL_FIELD_HEIGHT 16
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_AUTO_FALLING_INTERVAL 40
+#define KL_INPUT_QUEUE_SIZE 5
 
 typedef struct
 {
-	uint8_t groups[(KL_FIELD_WIDTH * KL_FIELD_HEIGHT) / 8];
+	uint8_t cells[KL_FIELD_WIDTH * KL_FIELD_HEIGHT];
 } kl_field;
 
 kl_field field;
@@ -43,6 +44,16 @@ typedef uint8_t kl_timespan;
 
 kl_timespan frame_counter = 0;
 kl_timespan last_logic_update_time = 0;
+uint8_t previous_pad_state = 0;
+
+typedef struct
+{
+	kl_field_cell entries[KL_INPUT_QUEUE_SIZE];
+	uint8_t head;
+	uint8_t tail;
+} kl_input_queue;
+
+kl_input_queue input_queue;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -93,11 +104,51 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
+void push_input(uint8_t pad)
+{
+	if (input_queue.head == (input_queue.tail + KL_INPUT_QUEUE_SIZE - 1) % KL_INPUT_QUEUE_SIZE)
+	{
+		// full queue, cannot push new input
+		return;
+	}
+	input_queue.entries[input_queue.tail % KL_INPUT_QUEUE_SIZE] = pad;
+	input_queue.tail = (input_queue.tail + 1) % KL_INPUT_QUEUE_SIZE;
+}
+
+bool has_input(void)
+{
+	return input_queue.head != input_queue.tail;
+}
+
+uint8_t pop_input(void)
+{
+	uint8_t pad;
+	if (input_queue.head == input_queue.tail)
+	{
+		// empty queue
+		return 0;
+	}
+	pad = input_queue.entries[input_queue.head];
+	input_queue.head = (input_queue.head + 1) % KL_INPUT_QUEUE_SIZE;
+	return pad;
+}
+
+void handle_input(void)
+{
+	const uint8_t pad = pad_poll(0);
+	if (pad != previous_pad_state)
+	{
+		push_input(pad);
+	}
+	previous_pad_state = pad;
+}
+
 void wait_for_vram_update(const uint8_t *update_list)
 {
 	ppu_wait_nmi();
 	++frame_counter;
 	set_vram_update(update_list);
+	handle_input();
 }
 
 void print_frame_counter(void)
@@ -119,42 +170,16 @@ void print_frame_counter(void)
 	wait_for_vram_update(update_list);
 }
 
-void print_pad(uint8_t pad)
-{
-	write_vram_update_header(update_list, 16, 1);
-	update_list[3] = 'P';
-	update_list[4] = 'a';
-	update_list[5] = 'd';
-	update_list[6] = ':';
-	update_list[7] = ' ';
-	update_list[8] = (pad & PAD_UP) ? '^' : ' ';
-	update_list[9] = (pad & PAD_DOWN) ? 'v' : ' ';
-	update_list[10] = (pad & PAD_LEFT) ? '<' : ' ';
-	update_list[11] = (pad & PAD_RIGHT) ? '>' : ' ';
-	update_list[12] = (pad & PAD_A) ? 'A' : ' ';
-	update_list[13] = (pad & PAD_B) ? 'B' : ' ';
-	update_list[14] = (pad & PAD_SELECT) ? 'S' : ' ';
-	update_list[15] = (pad & PAD_START) ? 'T' : ' ';
-	wait_for_vram_update(update_list);
-}
-
 kl_field_cell read_field_cell(uint8_t x, uint8_t y)
 {
-	const uint16_t group_index = ((y * KL_FIELD_WIDTH) + x) / 8;
-	return (field.groups[group_index] >> (x % 8)) & 1;
+	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
+	return field.cells[index];
 }
 
 void write_field_cell(uint8_t x, uint8_t y, kl_field_cell value)
 {
-	const uint16_t group_index = ((y * KL_FIELD_WIDTH) + x) / 8;
-	if (value)
-	{
-		field.groups[group_index] |= (1 << (x % 8));
-	}
-	else
-	{
-		field.groups[group_index] &= ~(1 << (x % 8));
-	}
+	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
+	field.cells[index] = value;
 }
 
 void print_field_border(uint8_t y)
@@ -217,33 +242,37 @@ void fall_one_line(void)
 	spawn_piece();
 }
 
-void update_logic(uint8_t pad)
+void update_logic(void)
 {
 	// handle overflow
 	kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
+	while (has_input())
+	{
+		uint8_t pad = pop_input();
+		if (pad & PAD_DOWN)
+		{
+			fall_one_line();
+		}
+		if (pad & PAD_LEFT)
+		{
+			if (falling_piece.x > 0)
+			{
+				falling_piece.x--;
+			}
+		}
+		if (pad & PAD_RIGHT)
+		{
+			if (falling_piece.x < (KL_FIELD_WIDTH - 1))
+			{
+				falling_piece.x++;
+			}
+		}
+	}
 	while (delta >= KL_AUTO_FALLING_INTERVAL)
 	{
 		fall_one_line();
 		delta -= KL_AUTO_FALLING_INTERVAL;
 		last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
-	}
-	if (pad & PAD_DOWN)
-	{
-		fall_one_line();
-	}
-	if (pad & PAD_LEFT)
-	{
-		if (falling_piece.x > 0)
-		{
-			falling_piece.x--;
-		}
-	}
-	if (pad & PAD_RIGHT)
-	{
-		if (falling_piece.x < (KL_FIELD_WIDTH - 1))
-		{
-			falling_piece.x++;
-		}
 	}
 }
 
@@ -255,10 +284,8 @@ void main(void)
 	spawn_piece();
 	while (1)
 	{
-		const uint8_t pad = pad_poll(0);
-		update_logic(pad);
+		update_logic();
 		print_frame_counter();
-		print_pad(pad);
 		print_field();
 		print_field_borders();
 	}
