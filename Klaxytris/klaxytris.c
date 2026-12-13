@@ -22,6 +22,8 @@
 #define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_AUTO_FALLING_INTERVAL 24
 #define KL_MANUAL_MOVE_INTERVAL 8
+#define KL_MAX_PIECE_WIDTH 4
+#define KL_MAX_PIECE_HEIGHT 4
 
 typedef struct
 {
@@ -32,8 +34,14 @@ typedef bool kl_field_cell;
 
 typedef struct
 {
+	kl_field_cell cells[KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT];
+} kl_shape;
+
+typedef struct
+{
 	uint8_t x;
 	uint8_t y;
+	kl_shape shape;
 } kl_falling_piece;
 
 typedef struct
@@ -114,30 +122,80 @@ void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value
 	field->cells[index] = value;
 }
 
+bool has_collision(const kl_field *field, const kl_falling_piece *piece)
+{
+	uint8_t x, y, field_x, field_y;
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
+			{
+				field_x = piece->x + x;
+				field_y = piece->y + y;
+				if (field_x >= KL_FIELD_WIDTH || field_y >= KL_FIELD_HEIGHT)
+				{
+					return true;
+				}
+				if (read_field_cell(field, field_x, field_y))
+				{
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+void pop_next_shape(kl_shape *shape)
+{
+	uint8_t i;
+	for (i = 0; i < KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT; ++i)
+	{
+		shape->cells[i] = 1;
+	}
+}
+
 void spawn_piece(kl_visible_state *visible)
 {
 	const uint8_t x = KL_FIELD_WIDTH / 2;
 	const uint8_t y = 0;
-	if (read_field_cell(&game_state.field, x, y))
+	kl_falling_piece new_piece;
+	new_piece.x = x;
+	new_piece.y = y;
+	pop_next_shape(&new_piece.shape);
+	if (has_collision(&game_state.field, &new_piece))
 	{
 		visible->is_game_over = true;
 		return;
 	}
-	visible->falling_piece.x = x;
-	visible->falling_piece.y = y;
+	visible->falling_piece = new_piece;
+}
+
+void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
+{
+	uint8_t x, y;
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
+			{
+				write_field_cell(field, piece->x + x, piece->y + y, 1);
+			}
+		}
+	}
 }
 
 void fall_one_line(kl_visible_state *visible)
 {
-	if (visible->falling_piece.y < (KL_FIELD_HEIGHT - 1))
+	visible->falling_piece.y++;
+	if (!has_collision(&visible->field, &visible->falling_piece))
 	{
-		if (!read_field_cell(&visible->field, visible->falling_piece.x, visible->falling_piece.y + 1))
-		{
-			visible->falling_piece.y++;
-			return;
-		}
+		return;
 	}
-	write_field_cell(&visible->field, visible->falling_piece.x, visible->falling_piece.y, 1);
+	visible->falling_piece.y--;
+	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	spawn_piece(visible);
 }
 
@@ -282,7 +340,17 @@ void print_field(kl_visible_state *visible)
 		update_list[3] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
-			update_list[4 + i] = ((i == visible->falling_piece.x && j == visible->falling_piece.y) || read_field_cell(&visible->field, i, j)) ? KL_BLOCK_CHAR : ' ';
+			bool has_block = false;
+			if (i >= visible->falling_piece.x && i < visible->falling_piece.x + KL_MAX_PIECE_WIDTH &&
+				j >= visible->falling_piece.y && j < visible->falling_piece.y + KL_MAX_PIECE_HEIGHT && visible->falling_piece.shape.cells[(j - visible->falling_piece.y) * KL_MAX_PIECE_WIDTH + (i - visible->falling_piece.x)])
+			{
+				has_block = true;
+			}
+			else if (read_field_cell(&visible->field, i, j))
+			{
+				has_block = true;
+			}
+			update_list[4 + i] = has_block ? KL_BLOCK_CHAR : ' ';
 		}
 		update_list[4 + KL_FIELD_WIDTH] = '|';
 		for (i = 5 + KL_FIELD_WIDTH; i < 15; ++i)
