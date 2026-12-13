@@ -16,7 +16,7 @@
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
 #define KL_BLOCK_CHAR '#'
-#define KL_FIELD_WIDTH 12
+#define KL_FIELD_WIDTH 4
 #define KL_FIELD_HEIGHT 20
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
@@ -161,11 +161,11 @@ void print_field_border(uint8_t y)
 {
 	uint8_t i;
 	write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X - 1, y);
-	for (i = 0; i <= KL_FIELD_WIDTH; ++i)
+	for (i = 0; i < (KL_FIELD_WIDTH + 2); ++i)
 	{
 		update_list[3 + i] = '-';
 	}
-	for (i = (4 + KL_FIELD_WIDTH); i < 16; ++i)
+	for (i = (5 + KL_FIELD_WIDTH); i < 16; ++i)
 	{
 		update_list[i] = ' ';
 	}
@@ -188,11 +188,11 @@ void print_field(void)
 		{
 			update_list[4 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
 		}
-		for (i = 4 + KL_FIELD_WIDTH; i < 15; ++i)
+		update_list[4 + KL_FIELD_WIDTH] = '|';
+		for (i = 5 + KL_FIELD_WIDTH; i < 15; ++i)
 		{
 			update_list[i] = ' ';
 		}
-		update_list[15] = '|';
 		wait_for_vram_update(update_list);
 	}
 }
@@ -203,7 +203,7 @@ void spawn_piece(void)
 	falling_piece.x = KL_FIELD_WIDTH / 2;
 }
 
-void auto_fall(void)
+void fall_one_line(void)
 {
 	if (falling_piece.y < (KL_FIELD_HEIGHT - 1))
 	{
@@ -223,9 +223,13 @@ void update_logic(uint8_t pad)
 	kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
 	while (delta >= KL_AUTO_FALLING_INTERVAL)
 	{
-		auto_fall();
+		fall_one_line();
 		delta -= KL_AUTO_FALLING_INTERVAL;
 		last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
+	}
+	if (pad & PAD_DOWN)
+	{
+		fall_one_line();
 	}
 	if (pad & PAD_LEFT)
 	{
@@ -236,7 +240,7 @@ void update_logic(uint8_t pad)
 	}
 	if (pad & PAD_RIGHT)
 	{
-		if (falling_piece.x < KL_FIELD_WIDTH - 1)
+		if (falling_piece.x < (KL_FIELD_WIDTH - 1))
 		{
 			falling_piece.x++;
 		}
