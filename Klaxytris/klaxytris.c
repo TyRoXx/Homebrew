@@ -7,6 +7,7 @@
 #include "LIB/neslib.h"
 #include "LIB/nesdoug.h"
 #include <stdint.h>
+#include <stdbool.h>
 
 #define BLACK 0x0f
 #define DK_GY 0x00
@@ -14,7 +15,34 @@
 #define WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
-uint16_t frame_counter = 0;
+#define KL_BLOCK_CHAR '#'
+#define KL_FIELD_WIDTH 12
+#define KL_FIELD_HEIGHT 20
+#define KL_FIELD_SCREEN_POSITION_X 1
+#define KL_FIELD_SCREEN_POSITION_Y 3
+#define KL_AUTO_FALLING_INTERVAL 40
+
+typedef struct
+{
+	uint8_t groups[(KL_FIELD_WIDTH * KL_FIELD_HEIGHT) / 8];
+} kl_field;
+
+kl_field field;
+
+typedef bool kl_field_cell;
+
+typedef struct
+{
+	uint8_t x;
+	uint8_t y;
+} kl_falling_piece;
+
+kl_falling_piece falling_piece;
+
+typedef uint8_t kl_timespan;
+
+kl_timespan frame_counter = 0;
+kl_timespan last_logic_update_time = 0;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -110,6 +138,47 @@ void print_pad(uint8_t pad)
 	wait_for_vram_update(update_list);
 }
 
+kl_field_cell read_field_cell(uint8_t x, uint8_t y)
+{
+	const uint16_t group_index = ((y * KL_FIELD_WIDTH) + x) / 8;
+	return (field.groups[group_index] >> (x % 8)) & 1;
+}
+
+void print_field(void)
+{
+	uint8_t i, j;
+	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
+	{
+		write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		for (i = 0; i < KL_FIELD_WIDTH; ++i)
+		{
+			update_list[3 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
+		}
+		for (i = 3 + KL_FIELD_WIDTH; i < 16; ++i)
+		{
+			update_list[i] = ' ';
+		}
+		wait_for_vram_update(update_list);
+	}
+}
+
+void auto_fall(void)
+{
+	falling_piece.y++;
+}
+
+void update_logic(void)
+{
+	// handle overflow
+	kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
+	while (delta >= KL_AUTO_FALLING_INTERVAL)
+	{
+		auto_fall();
+		delta -= KL_AUTO_FALLING_INTERVAL;
+		last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
+	}
+}
+
 void main(void)
 {
 	ppu_off();
@@ -118,7 +187,9 @@ void main(void)
 	while (1)
 	{
 		const uint8_t pad = pad_poll(0);
+		update_logic();
 		print_frame_counter();
 		print_pad(pad);
+		print_field();
 	}
 }

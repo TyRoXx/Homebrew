@@ -22,7 +22,7 @@ $RECYCLE.BIN/
 # Operating System Files
 # =========================
 
-/hello.nes
-/hello.s
+/klaxytris.nes
+/klaxytris.s
 /labels.txt
 /dbg.txt

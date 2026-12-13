@@ -17,7 +17,10 @@
 	.import		_ppu_on_all
 	.import		_pad_poll
 	.import		_set_vram_update
+	.export		_field
+	.export		_falling_piece
 	.export		_frame_counter
+	.export		_last_logic_update_time
 	.export		_update_list
 	.export		_write_vram_update_header
 	.export		_palette
@@ -25,12 +28,18 @@
 	.export		_wait_for_vram_update
 	.export		_print_frame_counter
 	.export		_print_pad
+	.export		_read_field_cell
+	.export		_print_field
+	.export		_auto_fall
+	.export		_update_logic
 	.export		_main
 
 .segment	"DATA"
 
 _frame_counter:
-	.word	$0000
+	.byte	$00
+_last_logic_update_time:
+	.byte	$00
 _update_list:
 	.byte	$00
 	.byte	$00
@@ -69,6 +78,13 @@ _palette:
 	.byte	$00
 	.byte	$00
 	.byte	$00
+
+.segment	"BSS"
+
+_field:
+	.res	30,$00
+_falling_piece:
+	.res	2,$00
 
 ; ---------------------------------------------------------------
 ; void __near__ write_vram_update_header (__near__ unsigned char *, unsigned char, unsigned char)
@@ -169,7 +185,7 @@ _palette:
 	lda     (sp),y
 	iny
 	ora     (sp),y
-	jne     L003D
+	jne     L0040
 ;
 ; *output++ = '0';
 ;
@@ -182,20 +198,20 @@ _palette:
 	stx     regsave+1
 	clc
 	adc     #$01
-	bcc     L0038
+	bcc     L003B
 	inx
-L0038:	jsr     staxysp
+L003B:	jsr     staxysp
 	lda     #$30
 	ldy     #$00
 	sta     (regsave),y
 ;
 ; return output;
 ;
-	jmp     L00E7
+	jmp     L013C
 ;
 ; uint8_t digit = value / divisor;
 ;
-L003B:	ldy     #$06
+L003E:	ldy     #$06
 	jsr     pushwysp
 	ldy     #$04
 	lda     (sp),y
@@ -209,14 +225,14 @@ L003B:	ldy     #$06
 ;
 	ldy     #$00
 	lda     (sp),y
-	bne     L00E6
+	bne     L013B
 	iny
 	lda     (sp),y
-	bne     L0041
+	bne     L0044
 ;
 ; *output++ = '0' + digit;
 ;
-L00E6:	ldy     #$07
+L013B:	ldy     #$07
 	lda     (sp),y
 	tax
 	dey
@@ -225,9 +241,9 @@ L00E6:	ldy     #$07
 	stx     regsave+1
 	clc
 	adc     #$01
-	bcc     L0045
+	bcc     L0048
 	inx
-L0045:	jsr     staxysp
+L0048:	jsr     staxysp
 	ldy     #$00
 	lda     (sp),y
 	clc
@@ -242,7 +258,7 @@ L0045:	jsr     staxysp
 ;
 ; value %= divisor;
 ;
-L0041:	ldy     #$07
+L0044:	ldy     #$07
 	jsr     pushwysp
 	ldy     #$05
 	lda     (sp),y
@@ -268,15 +284,15 @@ L0041:	ldy     #$07
 ;
 ; while (divisor > 0)
 ;
-L003D:	ldy     #$01
+L0040:	ldy     #$01
 	lda     (sp),y
 	iny
 	ora     (sp),y
-	bne     L003B
+	bne     L003E
 ;
 ; return output;
 ;
-L00E7:	ldy     #$06
+L013C:	ldy     #$06
 	lda     (sp),y
 	tax
 	dey
@@ -310,12 +326,10 @@ L00E7:	ldy     #$06
 ; ++frame_counter;
 ;
 	inc     _frame_counter
-	bne     L0052
-	inc     _frame_counter+1
 ;
 ; set_vram_update(update_list);
 ;
-L0052:	ldy     #$01
+	ldy     #$01
 	lda     (sp),y
 	tax
 	dey
@@ -393,9 +407,9 @@ L0052:	ldy     #$01
 ;
 	lda     #$0A
 	ldy     #$00
-L00E8:	sta     (sp),y
+L013D:	sta     (sp),y
 	cmp     #$10
-	bcs     L0070
+	bcs     L0072
 ;
 ; update_list[i] = ' ';
 ;
@@ -410,15 +424,15 @@ L00E8:	sta     (sp),y
 	clc
 	lda     #$01
 	adc     (sp),y
-	jmp     L00E8
+	jmp     L013D
 ;
 ; format_u16((char *)&update_list[10], frame_counter);
 ;
-L0070:	lda     #<(_update_list+10)
+L0072:	lda     #<(_update_list+10)
 	ldx     #>(_update_list+10)
 	jsr     pushax
 	lda     _frame_counter
-	ldx     _frame_counter+1
+	ldx     #$00
 	jsr     _format_u16
 ;
 ; wait_for_vram_update(update_list);
@@ -493,87 +507,376 @@ L0070:	lda     #<(_update_list+10)
 	ldy     #$00
 	lda     (sp),y
 	and     #$08
-	beq     L00E9
+	beq     L013E
 	lda     #$5E
-	jmp     L00EA
-L00E9:	lda     #$20
-L00EA:	sta     _update_list+8
+	jmp     L013F
+L013E:	lda     #$20
+L013F:	sta     _update_list+8
 ;
 ; update_list[9] = (pad & PAD_DOWN) ? 'v' : ' ';
 ;
 	lda     (sp),y
 	and     #$04
-	beq     L00EB
+	beq     L0140
 	lda     #$76
-	jmp     L00EC
-L00EB:	lda     #$20
-L00EC:	sta     _update_list+9
+	jmp     L0141
+L0140:	lda     #$20
+L0141:	sta     _update_list+9
 ;
 ; update_list[10] = (pad & PAD_LEFT) ? '<' : ' ';
 ;
 	lda     (sp),y
 	and     #$02
-	beq     L00ED
+	beq     L0142
 	lda     #$3C
-	jmp     L00EE
-L00ED:	lda     #$20
-L00EE:	sta     _update_list+10
+	jmp     L0143
+L0142:	lda     #$20
+L0143:	sta     _update_list+10
 ;
 ; update_list[11] = (pad & PAD_RIGHT) ? '>' : ' ';
 ;
 	lda     (sp),y
 	and     #$01
-	beq     L00EF
+	beq     L0144
 	lda     #$3E
-	jmp     L00F0
-L00EF:	lda     #$20
-L00F0:	sta     _update_list+11
+	jmp     L0145
+L0144:	lda     #$20
+L0145:	sta     _update_list+11
 ;
 ; update_list[12] = (pad & PAD_A) ? 'A' : ' ';
 ;
 	lda     (sp),y
 	and     #$80
-	beq     L00F1
+	beq     L0146
 	lda     #$41
-	jmp     L00F2
-L00F1:	lda     #$20
-L00F2:	sta     _update_list+12
+	jmp     L0147
+L0146:	lda     #$20
+L0147:	sta     _update_list+12
 ;
 ; update_list[13] = (pad & PAD_B) ? 'B' : ' ';
 ;
 	lda     (sp),y
 	and     #$40
-	beq     L00F3
+	beq     L0148
 	lda     #$42
-	jmp     L00F4
-L00F3:	lda     #$20
-L00F4:	sta     _update_list+13
+	jmp     L0149
+L0148:	lda     #$20
+L0149:	sta     _update_list+13
 ;
 ; update_list[14] = (pad & PAD_SELECT) ? 'S' : ' ';
 ;
 	lda     (sp),y
 	and     #$20
-	beq     L00F5
+	beq     L014A
 	lda     #$53
-	jmp     L00F6
-L00F5:	lda     #$20
-L00F6:	sta     _update_list+14
+	jmp     L014B
+L014A:	lda     #$20
+L014B:	sta     _update_list+14
 ;
 ; update_list[15] = (pad & PAD_START) ? 'T' : ' ';
 ;
 	lda     (sp),y
 	and     #$10
-	beq     L00F7
+	beq     L014C
 	lda     #$54
-	jmp     L00F8
-L00F7:	lda     #$20
-L00F8:	sta     _update_list+15
+	jmp     L014D
+L014C:	lda     #$20
+L014D:	sta     _update_list+15
 ;
 ; wait_for_vram_update(update_list);
 ;
 	lda     #<(_update_list)
 	ldx     #>(_update_list)
 	jsr     _wait_for_vram_update
+;
+; }
+;
+	jmp     incsp1
+
+.endproc
+
+; ---------------------------------------------------------------
+; unsigned char __near__ read_field_cell (unsigned char, unsigned char)
+; ---------------------------------------------------------------
+
+.segment	"CODE"
+
+.proc	_read_field_cell: near
+
+.segment	"CODE"
+
+;
+; {
+;
+	jsr     pusha
+;
+; const uint16_t group_index = ((y * KL_FIELD_WIDTH) + x) / 8;
+;
+	ldx     #$00
+	lda     (sp,x)
+	jsr     pusha0
+	lda     #$0C
+	jsr     tosumula0
+	sta     ptr1
+	stx     ptr1+1
+	ldy     #$01
+	lda     (sp),y
+	clc
+	adc     ptr1
+	ldx     ptr1+1
+	bcc     L014E
+	inx
+L014E:	jsr     shrax3
+	jsr     pushax
+;
+; return (field.groups[group_index] >> (x % 8)) & 1;
+;
+	lda     #<(_field)
+	ldy     #$00
+	clc
+	adc     (sp),y
+	sta     ptr1
+	lda     #>(_field)
+	iny
+	adc     (sp),y
+	sta     ptr1+1
+	dey
+	lda     (ptr1),y
+	sta     ptr1
+	ldy     #$03
+	lda     (sp),y
+	and     #$07
+	tay
+	lda     ptr1
+L014F:	lsr     a
+	dey
+	bpl     L014F
+	rol     a
+	and     #$01
+	ldx     #$00
+;
+; }
+;
+	jmp     incsp4
+
+.endproc
+
+; ---------------------------------------------------------------
+; void __near__ print_field (void)
+; ---------------------------------------------------------------
+
+.segment	"CODE"
+
+.proc	_print_field: near
+
+.segment	"CODE"
+
+;
+; for (j = 0; j < KL_FIELD_HEIGHT; ++j)
+;
+	jsr     decsp2
+	lda     #$00
+	tay
+L0155:	sta     (sp),y
+	cmp     #$14
+	bcc     L0161
+;
+; }
+;
+	jmp     incsp2
+;
+; write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+;
+L0161:	jsr     decsp3
+	lda     #<(_update_list)
+	iny
+	sta     (sp),y
+	iny
+	lda     #>(_update_list)
+	sta     (sp),y
+	lda     #$01
+	ldy     #$00
+	sta     (sp),y
+	ldy     #$03
+	lda     (sp),y
+	clc
+	adc     #$03
+	bcc     L0156
+	clc
+L0156:	adc     #$01
+	jsr     _write_vram_update_header
+;
+; for (i = 0; i < KL_FIELD_WIDTH; ++i)
+;
+	lda     #$00
+	ldy     #$01
+L0153:	sta     (sp),y
+	cmp     #$0C
+	bcs     L015F
+;
+; update_list[3 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
+;
+	ldx     #$00
+	lda     (sp),y
+	clc
+	adc     #$03
+	bcc     L0157
+	inx
+	clc
+L0157:	adc     #<(_update_list)
+	tay
+	txa
+	adc     #>(_update_list)
+	tax
+	tya
+	jsr     pushax
+	ldy     #$03
+	lda     (sp),y
+	cmp     _falling_piece
+	bne     L0160
+	dey
+	lda     (sp),y
+	cmp     _falling_piece+1
+	beq     L015C
+	iny
+L0160:	lda     (sp),y
+	jsr     pusha
+	ldy     #$03
+	lda     (sp),y
+	jsr     _read_field_cell
+	tax
+	beq     L015D
+L015C:	lda     #$23
+	jmp     L015E
+L015D:	lda     #$20
+L015E:	ldy     #$00
+	jsr     staspidx
+;
+; for (i = 0; i < KL_FIELD_WIDTH; ++i)
+;
+	ldy     #$01
+	clc
+	tya
+	adc     (sp),y
+	jmp     L0153
+;
+; for (i = 3 + KL_FIELD_WIDTH; i < 16; ++i)
+;
+L015F:	lda     #$0F
+L0154:	sta     (sp),y
+	cmp     #$10
+	bcs     L0108
+;
+; update_list[i] = ' ';
+;
+	lda     (sp),y
+	tay
+	lda     #$20
+	sta     _update_list,y
+;
+; for (i = 3 + KL_FIELD_WIDTH; i < 16; ++i)
+;
+	ldy     #$01
+	clc
+	tya
+	adc     (sp),y
+	jmp     L0154
+;
+; wait_for_vram_update(update_list);
+;
+L0108:	lda     #<(_update_list)
+	ldx     #>(_update_list)
+	jsr     _wait_for_vram_update
+;
+; for (j = 0; j < KL_FIELD_HEIGHT; ++j)
+;
+	ldy     #$00
+	clc
+	lda     #$01
+	adc     (sp),y
+	jmp     L0155
+
+.endproc
+
+; ---------------------------------------------------------------
+; void __near__ auto_fall (void)
+; ---------------------------------------------------------------
+
+.segment	"CODE"
+
+.proc	_auto_fall: near
+
+.segment	"CODE"
+
+;
+; falling_piece.y++;
+;
+	inc     _falling_piece+1
+;
+; }
+;
+	rts
+
+.endproc
+
+; ---------------------------------------------------------------
+; void __near__ update_logic (void)
+; ---------------------------------------------------------------
+
+.segment	"CODE"
+
+.proc	_update_logic: near
+
+.segment	"CODE"
+
+;
+; kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
+;
+	lda     _frame_counter
+	cmp     _last_logic_update_time
+	bcs     L0163
+	lda     #$FF
+	sec
+	sbc     _last_logic_update_time
+	clc
+	adc     _frame_counter
+	clc
+	adc     #$01
+	jmp     L011E
+L0163:	lda     _frame_counter
+	sec
+	sbc     _last_logic_update_time
+L011E:	jsr     pusha
+;
+; while (delta >= KL_AUTO_FALLING_INTERVAL)
+;
+	jmp     L0123
+;
+; auto_fall();
+;
+L0121:	jsr     _auto_fall
+;
+; delta -= KL_AUTO_FALLING_INTERVAL;
+;
+	ldy     #$00
+	lda     (sp),y
+	sec
+	sbc     #$28
+	sta     (sp),y
+;
+; last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
+;
+	lda     #$28
+	clc
+	adc     _last_logic_update_time
+	sta     _last_logic_update_time
+;
+; while (delta >= KL_AUTO_FALLING_INTERVAL)
+;
+L0123:	ldy     #$00
+	lda     (sp),y
+	cmp     #$28
+	bcs     L0121
 ;
 ; }
 ;
@@ -608,9 +911,13 @@ L00F8:	sta     _update_list+15
 ;
 ; const uint8_t pad = pad_poll(0);
 ;
-L00DC:	lda     #$00
+L012F:	lda     #$00
 	jsr     _pad_poll
 	jsr     pusha
+;
+; update_logic();
+;
+	jsr     _update_logic
 ;
 ; print_frame_counter();
 ;
@@ -622,13 +929,17 @@ L00DC:	lda     #$00
 	lda     (sp),y
 	jsr     _print_pad
 ;
+; print_field();
+;
+	jsr     _print_field
+;
 ; }
 ;
 	jsr     incsp1
 ;
 ; while (1)
 ;
-	jmp     L00DC
+	jmp     L012F
 
 .endproc
 
