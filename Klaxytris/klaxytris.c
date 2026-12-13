@@ -627,8 +627,9 @@ void erase_game_over(void)
 
 void print_field(kl_visible_state *visible)
 {
-	uint8_t i, j;
-	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
+	uint8_t i;
+	int8_t j;
+	for (j = KL_FIELD_HEIGHT - 1; j >= 0; --j)
 	{
 		uint8_t *payload;
 		if (!is_field_line_dirty[j])
