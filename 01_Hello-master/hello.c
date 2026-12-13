@@ -27,6 +27,13 @@ uint8_t update_list[] = {
 	12, 'F', 'r', 'a', 'm', 'e', ':', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
+void write_vram_update_header(uint8_t *update_list, uint8_t x, uint8_t y)
+{
+	uint16_t address = NTADR_A(x, y);
+	update_list[0] = NT_UPD_HORZ | (address >> 8);
+	update_list[1] = address & 0xff;
+}
+
 const uint8_t palette[] = {
 	BLACK, DK_GY, LT_GY, WHITE,
 	0, 0, 0, 0,
@@ -70,6 +77,7 @@ void main(void)
 	{
 		uint8_t i;
 		ppu_wait_nmi(); // wait one frame
+		write_vram_update_header(update_list, 6, 14);
 		++frame_counter;
 		for (i = 10; i < 15; ++i)
 		{
