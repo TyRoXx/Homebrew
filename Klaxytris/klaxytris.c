@@ -93,21 +93,66 @@ static const kl_shape line_shape = {
 	 1, 0, 0, 0}};
 
 static const kl_shape t_shape = {
-	{0, 1, 0, 0,
-	 1, 1, 1, 0,
+	{1, 1, 1, 0,
+	 0, 1, 0, 0,
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
-void rotate_shape(const kl_shape *src, kl_shape *dst)
+void normalize_shape(const kl_shape *src, kl_shape *dst)
 {
 	uint8_t x, y;
+	uint8_t min_x = KL_MAX_PIECE_WIDTH;
+	uint8_t min_y = KL_MAX_PIECE_HEIGHT;
+
+	memfill(dst->cells, 0, sizeof(dst->cells));
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			dst->cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+			if (src->cells[y * KL_MAX_PIECE_WIDTH + x])
+			{
+				if (x < min_x)
+				{
+					min_x = x;
+				}
+				if (y < min_y)
+				{
+					min_y = y;
+				}
+			}
 		}
 	}
+
+	if (min_x == KL_MAX_PIECE_WIDTH)
+	{
+		return;
+	}
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			if (src->cells[y * KL_MAX_PIECE_WIDTH + x])
+			{
+				dst->cells[(y - min_y) * KL_MAX_PIECE_WIDTH + (x - min_x)] = true;
+			}
+		}
+	}
+}
+
+void rotate_shape(const kl_shape *src, kl_shape *dst)
+{
+	uint8_t x, y;
+	kl_shape rotated;
+
+	memfill(rotated.cells, 0, sizeof(rotated.cells));
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			rotated.cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+		}
+	}
+	normalize_shape(&rotated, dst);
 }
 
 uint8_t *write_vram_update_header(uint8_t payload_size, uint8_t x, uint8_t y)
@@ -196,13 +241,13 @@ void pop_next_shape(kl_shape *shape)
 	switch (random % 3)
 	{
 	case 0:
-		*shape = square_shape;
+		normalize_shape(&square_shape, shape);
 		break;
 	case 1:
-		*shape = line_shape;
+		normalize_shape(&line_shape, shape);
 		break;
 	case 2:
-		*shape = t_shape;
+		normalize_shape(&t_shape, shape);
 		break;
 	}
 }
