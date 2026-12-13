@@ -20,15 +20,14 @@
 #define KL_FIELD_HEIGHT 16
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
-#define KL_AUTO_FALLING_INTERVAL 40
+#define KL_AUTO_FALLING_INTERVAL 30
+#define KL_MANUAL_MOVE_INTERVAL 15
 #define KL_INPUT_QUEUE_SIZE 5
 
 typedef struct
 {
 	uint8_t cells[KL_FIELD_WIDTH * KL_FIELD_HEIGHT];
 } kl_field;
-
-kl_field field;
 
 typedef bool kl_field_cell;
 
@@ -38,22 +37,21 @@ typedef struct
 	uint8_t y;
 } kl_falling_piece;
 
-kl_falling_piece falling_piece;
+typedef struct
+{
+	kl_falling_piece falling_piece;
+	kl_field field;
+} kl_visible_state;
 
 typedef uint8_t kl_timespan;
 
+kl_visible_state game_state;
+kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
-kl_timespan last_logic_update_time = 0;
+kl_timespan next_auto_fall_time = 0;
+bool is_moving_manually = false;
+kl_timespan next_manual_move_time = 0;
 uint8_t previous_pad_state = 0;
-
-typedef struct
-{
-	kl_field_cell entries[KL_INPUT_QUEUE_SIZE];
-	uint8_t head;
-	uint8_t tail;
-} kl_input_queue;
-
-kl_input_queue input_queue;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -104,43 +102,100 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
-void push_input(uint8_t pad)
+kl_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
-	if (input_queue.head == (input_queue.tail + KL_INPUT_QUEUE_SIZE - 1) % KL_INPUT_QUEUE_SIZE)
-	{
-		// full queue, cannot push new input
-		return;
-	}
-	input_queue.entries[input_queue.tail % KL_INPUT_QUEUE_SIZE] = pad;
-	input_queue.tail = (input_queue.tail + 1) % KL_INPUT_QUEUE_SIZE;
+	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
+	return field->cells[index];
 }
 
-bool has_input(void)
+void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value)
 {
-	return input_queue.head != input_queue.tail;
+	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
+	field->cells[index] = value;
 }
 
-uint8_t pop_input(void)
+void spawn_piece(kl_falling_piece *falling_piece)
 {
-	uint8_t pad;
-	if (input_queue.head == input_queue.tail)
+	falling_piece->y = 0;
+	falling_piece->x = KL_FIELD_WIDTH / 2;
+}
+
+void fall_one_line(kl_visible_state *visible)
+{
+	if (visible->falling_piece.y < (KL_FIELD_HEIGHT - 1))
 	{
-		// empty queue
-		return 0;
+		if (!read_field_cell(&visible->field, visible->falling_piece.x, visible->falling_piece.y + 1))
+		{
+			visible->falling_piece.y++;
+			return;
+		}
 	}
-	pad = input_queue.entries[input_queue.head];
-	input_queue.head = (input_queue.head + 1) % KL_INPUT_QUEUE_SIZE;
-	return pad;
+	write_field_cell(&visible->field, visible->falling_piece.x, visible->falling_piece.y, 1);
+	spawn_piece(&visible->falling_piece);
+}
+
+void update_logic(kl_visible_state *visible, uint8_t pad)
+{
+	const kl_timespan delta = 1;
+	next_auto_fall_time += delta;
+	if (is_moving_manually)
+	{
+		next_manual_move_time += delta;
+	}
+	for (;;)
+	{
+		if (next_auto_fall_time >= KL_AUTO_FALLING_INTERVAL)
+		{
+			fall_one_line(visible);
+			next_auto_fall_time -= KL_AUTO_FALLING_INTERVAL;
+			continue;
+		}
+		if (pad & PAD_DOWN)
+		{
+			is_moving_manually = true;
+			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			{
+				fall_one_line(visible);
+				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+			}
+		}
+		else if (pad & PAD_LEFT)
+		{
+			is_moving_manually = true;
+			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			{
+				if (visible->falling_piece.x > 0)
+				{
+					visible->falling_piece.x--;
+				}
+				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+			}
+		}
+		else if (pad & PAD_RIGHT)
+		{
+			is_moving_manually = true;
+			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+			{
+				if (visible->falling_piece.x < (KL_FIELD_WIDTH - 1))
+				{
+					visible->falling_piece.x++;
+				}
+				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+			}
+		}
+		else
+		{
+			is_moving_manually = false;
+			next_manual_move_time = 0;
+		}
+		break;
+	}
 }
 
 void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
-	if (pad != previous_pad_state)
-	{
-		push_input(pad);
-	}
-	previous_pad_state = pad;
+	update_logic(&game_state, pad);
 }
 
 void wait_for_vram_update(const uint8_t *update_list)
@@ -170,18 +225,6 @@ void print_frame_counter(void)
 	wait_for_vram_update(update_list);
 }
 
-kl_field_cell read_field_cell(uint8_t x, uint8_t y)
-{
-	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
-	return field.cells[index];
-}
-
-void write_field_cell(uint8_t x, uint8_t y, kl_field_cell value)
-{
-	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
-	field.cells[index] = value;
-}
-
 void print_field_border(uint8_t y)
 {
 	uint8_t i;
@@ -202,7 +245,7 @@ void print_field_borders(void)
 	print_field_border(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
 }
 
-void print_field(void)
+void print_field(kl_visible_state *visible)
 {
 	uint8_t i, j;
 	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
@@ -211,7 +254,7 @@ void print_field(void)
 		update_list[3] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
-			update_list[4 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
+			update_list[4 + i] = ((i == visible->falling_piece.x && j == visible->falling_piece.y) || read_field_cell(&visible->field, i, j)) ? KL_BLOCK_CHAR : ' ';
 		}
 		update_list[4 + KL_FIELD_WIDTH] = '|';
 		for (i = 5 + KL_FIELD_WIDTH; i < 15; ++i)
@@ -222,71 +265,17 @@ void print_field(void)
 	}
 }
 
-void spawn_piece(void)
-{
-	falling_piece.y = 0;
-	falling_piece.x = KL_FIELD_WIDTH / 2;
-}
-
-void fall_one_line(void)
-{
-	if (falling_piece.y < (KL_FIELD_HEIGHT - 1))
-	{
-		if (!read_field_cell(falling_piece.x, falling_piece.y + 1))
-		{
-			falling_piece.y++;
-			return;
-		}
-	}
-	write_field_cell(falling_piece.x, falling_piece.y, 1);
-	spawn_piece();
-}
-
-void update_logic(void)
-{
-	// handle overflow
-	kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
-	while (has_input())
-	{
-		uint8_t pad = pop_input();
-		if (pad & PAD_DOWN)
-		{
-			fall_one_line();
-		}
-		if (pad & PAD_LEFT)
-		{
-			if (falling_piece.x > 0)
-			{
-				falling_piece.x--;
-			}
-		}
-		if (pad & PAD_RIGHT)
-		{
-			if (falling_piece.x < (KL_FIELD_WIDTH - 1))
-			{
-				falling_piece.x++;
-			}
-		}
-	}
-	while (delta >= KL_AUTO_FALLING_INTERVAL)
-	{
-		fall_one_line();
-		delta -= KL_AUTO_FALLING_INTERVAL;
-		last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
-	}
-}
-
 void main(void)
 {
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
-	spawn_piece();
+	spawn_piece(&game_state.falling_piece);
 	while (1)
 	{
-		update_logic();
 		print_frame_counter();
-		print_field();
+		game_state_snapshot_for_printing = game_state;
+		print_field(&game_state_snapshot_for_printing);
 		print_field_borders();
 	}
 }
