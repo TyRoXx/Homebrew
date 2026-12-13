@@ -60,6 +60,7 @@ kl_timespan next_auto_fall_time = 0;
 bool is_moving_manually = false;
 kl_timespan next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
 uint8_t previous_pad_state = 0;
+bool has_seeded_rng = false;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -69,6 +70,24 @@ uint8_t update_list[] = {
 	// data
 	' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
+
+static const kl_shape square_shape = {
+	{1, 1, 0, 0,
+	 1, 1, 0, 0,
+	 0, 0, 0, 0,
+	 0, 0, 0, 0}};
+
+static const kl_shape line_shape = {
+	{1, 0, 0, 0,
+	 1, 0, 0, 0,
+	 1, 0, 0, 0,
+	 1, 0, 0, 0}};
+
+static const kl_shape t_shape = {
+	{0, 1, 0, 0,
+	 1, 1, 1, 0,
+	 0, 0, 0, 0,
+	 0, 0, 0, 0}};
 
 void write_vram_update_header(uint8_t *update_list, uint8_t x, uint8_t y)
 {
@@ -149,10 +168,18 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 
 void pop_next_shape(kl_shape *shape)
 {
-	uint8_t i;
-	for (i = 0; i < KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT; ++i)
+	const uint8_t random = rand8();
+	switch (random % 3)
 	{
-		shape->cells[i] = 1;
+	case 0:
+		*shape = square_shape;
+		break;
+	case 1:
+		*shape = line_shape;
+		break;
+	case 2:
+		*shape = t_shape;
+		break;
 	}
 }
 
@@ -261,6 +288,11 @@ void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
 	const uint8_t pad_new = get_pad_new(0);
+	if (!has_seeded_rng && (pad != 0))
+	{
+		set_rand((frame_counter << 8) | pad);
+		has_seeded_rng = true;
+	}
 	update_logic(&game_state, pad | pad_new);
 }
 
