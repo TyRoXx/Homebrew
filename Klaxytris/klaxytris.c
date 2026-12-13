@@ -18,8 +18,8 @@
 #define KL_BLOCK_CHAR '#'
 #define KL_FIELD_WIDTH 12
 #define KL_FIELD_HEIGHT 20
-#define KL_FIELD_SCREEN_POSITION_X 1
-#define KL_FIELD_SCREEN_POSITION_Y 3
+#define KL_FIELD_SCREEN_POSITION_X 10
+#define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_AUTO_FALLING_INTERVAL 40
 
 typedef struct
@@ -157,20 +157,42 @@ void write_field_cell(uint8_t x, uint8_t y, kl_field_cell value)
 	}
 }
 
+void print_field_border(uint8_t y)
+{
+	uint8_t i;
+	write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X - 1, y);
+	for (i = 0; i <= KL_FIELD_WIDTH; ++i)
+	{
+		update_list[3 + i] = '-';
+	}
+	for (i = (4 + KL_FIELD_WIDTH); i < 16; ++i)
+	{
+		update_list[i] = ' ';
+	}
+	wait_for_vram_update(update_list);
+}
+
+void print_field_borders(void)
+{
+	print_field_border(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
+}
+
 void print_field(void)
 {
 	uint8_t i, j;
 	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
 	{
-		write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		update_list[3] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
-			update_list[3 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
+			update_list[4 + i] = ((i == falling_piece.x && j == falling_piece.y) || read_field_cell(i, j)) ? KL_BLOCK_CHAR : ' ';
 		}
-		for (i = 3 + KL_FIELD_WIDTH; i < 16; ++i)
+		for (i = 4 + KL_FIELD_WIDTH; i < 15; ++i)
 		{
 			update_list[i] = ' ';
 		}
+		update_list[15] = '|';
 		wait_for_vram_update(update_list);
 	}
 }
@@ -234,5 +256,6 @@ void main(void)
 		print_frame_counter();
 		print_pad(pad);
 		print_field();
+		print_field_borders();
 	}
 }
