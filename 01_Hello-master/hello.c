@@ -20,9 +20,9 @@ uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
 	0, 0,
 	// length of NT_UPD_HORZ data
-	12,
+	13,
 	// data
-	' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
+	' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
 void write_vram_update_header(uint8_t *update_list, uint8_t x, uint8_t y)
@@ -83,7 +83,7 @@ void print_frame_counter(void)
 	update_list[7] = 'e';
 	update_list[8] = ':';
 	update_list[9] = ' ';
-	for (i = 10; i < 15; ++i)
+	for (i = 10; i < 16; ++i)
 	{
 		update_list[i] = ' ';
 	}
@@ -106,6 +106,26 @@ void print_hello(void)
 	update_list[12] = 'i';
 	update_list[13] = '!';
 	update_list[14] = ' ';
+	update_list[15] = ' ';
+	wait_for_vram_update(update_list);
+}
+
+void print_pad(uint8_t pad)
+{
+	write_vram_update_header(update_list, 0, 5);
+	update_list[3] = 'P';
+	update_list[4] = 'a';
+	update_list[5] = 'd';
+	update_list[6] = ':';
+	update_list[7] = ' ';
+	update_list[8] = (pad & PAD_UP) ? '^' : ' ';
+	update_list[9] = (pad & PAD_DOWN) ? 'v' : ' ';
+	update_list[10] = (pad & PAD_LEFT) ? '<' : ' ';
+	update_list[11] = (pad & PAD_RIGHT) ? '>' : ' ';
+	update_list[12] = (pad & PAD_A) ? 'A' : ' ';
+	update_list[13] = (pad & PAD_B) ? 'B' : ' ';
+	update_list[14] = (pad & PAD_SELECT) ? 'S' : ' ';
+	update_list[15] = (pad & PAD_START) ? 'T' : ' ';
 	wait_for_vram_update(update_list);
 }
 
@@ -114,10 +134,11 @@ void main(void)
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
-
 	while (1)
 	{
+		const uint8_t pad = pad_poll(0);
 		print_frame_counter();
 		print_hello();
+		print_pad(pad);
 	}
 }
