@@ -72,6 +72,7 @@ bool is_rotate_left_button_down = false;
 bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
+bool is_field_line_dirty[KL_FIELD_HEIGHT];
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -241,6 +242,7 @@ void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value
 {
 	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
 	field->cells[index] = value;
+	is_field_line_dirty[y] = true;
 }
 
 bool has_collision(const kl_field *field, const kl_falling_piece *piece)
@@ -299,6 +301,7 @@ void pop_next_shape(kl_shape *shape)
 
 void spawn_piece(kl_visible_state *visible)
 {
+	uint8_t i;
 	const uint8_t x = KL_FIELD_WIDTH / 2;
 	const uint8_t y = 0;
 	kl_falling_piece new_piece;
@@ -311,6 +314,10 @@ void spawn_piece(kl_visible_state *visible)
 		return;
 	}
 	visible->falling_piece = new_piece;
+	for (i = 0; i < KL_MAX_PIECE_HEIGHT; ++i)
+	{
+		is_field_line_dirty[new_piece.y + i] = true;
+	}
 }
 
 void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
@@ -330,6 +337,7 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 
 bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 {
+	uint8_t y;
 	visible->falling_piece.x += dx;
 	visible->falling_piece.y += dy;
 	if (has_collision(&visible->field, &visible->falling_piece))
@@ -338,11 +346,17 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 		visible->falling_piece.y -= dy;
 		return false;
 	}
+	// TODO: optimize
+	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
+	{
+		is_field_line_dirty[y] = true;
+	}
 	return true;
 }
 
 void rotate_piece(kl_visible_state *visible, bool rotate_left)
 {
+	uint8_t y;
 	kl_shape rotated;
 	kl_falling_piece test_piece;
 	test_piece = visible->falling_piece;
@@ -353,6 +367,11 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 		return;
 	}
 	visible->falling_piece.shape = rotated;
+	// TODO: optimize
+	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
+	{
+		is_field_line_dirty[y] = true;
+	}
 }
 
 void check_completed_lines(kl_field *field, uint16_t *score)
@@ -387,6 +406,14 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 		}
 	}
 	*score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
+	if (completed_lines > 0)
+	{
+		// TODO: optimize
+		for (y = 0; y < KL_FIELD_HEIGHT; ++y)
+		{
+			is_field_line_dirty[y] = true;
+		}
+	}
 }
 
 void fall_one_line(kl_visible_state *visible)
@@ -591,7 +618,12 @@ void print_field(kl_visible_state *visible)
 	uint8_t i, j;
 	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
 	{
-		uint8_t *const payload = write_vram_update_header(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		uint8_t *payload;
+		if (!is_field_line_dirty[j])
+		{
+			continue;
+		}
+		payload = write_vram_update_header(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
 		payload[0] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
@@ -609,6 +641,7 @@ void print_field(kl_visible_state *visible)
 		}
 		payload[1 + KL_FIELD_WIDTH] = '|';
 		wait_for_vram_update(update_list);
+		is_field_line_dirty[j] = false;
 	}
 }
 
