@@ -25,7 +25,7 @@ uint16_t decimal_value;
 
 uint8_t update_list[] = {
 	NT_UPD_HORZ | (NTADR_A(6, 14) >> 8), NTADR_A(6, 14) & 0xff,
-	11, '0', '0', '0', '0', '0', ' ', ' ', ' ', ' ', ' ', ' ',
+	12, 'F', 'r', 'a', 'm', 'e', ':', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
 const uint8_t palette[] = {
@@ -72,11 +72,11 @@ void main(void)
 		uint8_t i;
 		ppu_wait_nmi(); // wait one frame
 		++frame_counter;
-		for (i = 3; i < 14; ++i)
+		for (i = 10; i < 15; ++i)
 		{
 			update_list[i] = ' ';
 		}
-		format_u16((char *)&update_list[3], frame_counter);
+		format_u16((char *)&update_list[10], frame_counter);
 		set_vram_update(update_list);
 	}
 }
