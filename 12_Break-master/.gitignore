@@ -21,3 +21,8 @@ $RECYCLE.BIN/
 # =========================
 # Operating System Files
 # =========================
+
+/breaky.nes
+/breaky.s
+/dbg.txt
+/labels.txt

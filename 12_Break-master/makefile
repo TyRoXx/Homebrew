@@ -2,9 +2,9 @@
 # this version won't move the final files to BUILD folder
 # also won't rebuild on changes to neslib/nesdoug/famitone files
 
-CC65 = ../bin/cc65
-CA65 = ../bin/ca65
-LD65 = ../bin/ld65
+CC65 = cc65
+CA65 = ca65
+LD65 = ld65
 NAME = breaky
 CFG = nrom_32k_vert.cfg
 
