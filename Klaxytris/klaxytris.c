@@ -24,6 +24,7 @@
 #define KL_MANUAL_MOVE_INTERVAL 8
 #define KL_MAX_PIECE_WIDTH 4
 #define KL_MAX_PIECE_HEIGHT 4
+#define KL_SCORE_PER_LINE 10
 
 typedef struct
 {
@@ -354,6 +355,38 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 	visible->falling_piece.shape = rotated;
 }
 
+void check_completed_lines(kl_field *field, uint16_t *score)
+{
+	uint8_t y, x, yy;
+	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
+	{
+		bool line_complete = true;
+		for (x = 0; x < KL_FIELD_WIDTH; ++x)
+		{
+			if (!read_field_cell(field, x, y))
+			{
+				line_complete = false;
+				break;
+			}
+		}
+		if (line_complete)
+		{
+			*score += KL_SCORE_PER_LINE;
+			for (yy = y; yy > 0; --yy)
+			{
+				for (x = 0; x < KL_FIELD_WIDTH; ++x)
+				{
+					write_field_cell(field, x, yy, read_field_cell(field, x, yy - 1));
+				}
+			}
+			for (x = 0; x < KL_FIELD_WIDTH; ++x)
+			{
+				write_field_cell(field, x, 0, 0);
+			}
+		}
+	}
+}
+
 void fall_one_line(kl_visible_state *visible)
 {
 	if (try_move(visible, 0, 1))
@@ -361,6 +394,7 @@ void fall_one_line(kl_visible_state *visible)
 		return;
 	}
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
+	check_completed_lines(&visible->field, &visible->score);
 	spawn_piece(visible);
 }
 
