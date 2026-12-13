@@ -21,7 +21,6 @@
 // zeropage global is even faster
 
 uint16_t frame_counter = 0;
-uint16_t decimal_value;
 
 uint8_t update_list[] = {
 	NT_UPD_HORZ | (NTADR_A(6, 14) >> 8), NTADR_A(6, 14) & 0xff,
@@ -63,9 +62,9 @@ char *format_u16(char *output, uint16_t value)
 
 void main(void)
 {
-	ppu_off();		 // screen off
-	pal_bg(palette); //	load the BG palette
-	ppu_on_all();	 //	turn on screen
+	ppu_off();
+	pal_bg(palette);
+	ppu_on_all();
 
 	while (1)
 	{
