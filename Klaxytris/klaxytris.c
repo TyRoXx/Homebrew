@@ -357,6 +357,7 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 
 void check_completed_lines(kl_field *field, uint16_t *score)
 {
+	uint8_t completed_lines = 0;
 	uint8_t y, x, yy;
 	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
 	{
@@ -371,7 +372,7 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 		}
 		if (line_complete)
 		{
-			*score += KL_SCORE_PER_LINE;
+			completed_lines++;
 			for (yy = y; yy > 0; --yy)
 			{
 				for (x = 0; x < KL_FIELD_WIDTH; ++x)
@@ -385,6 +386,7 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 			}
 		}
 	}
+	*score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
 }
 
 void fall_one_line(kl_visible_state *visible)
