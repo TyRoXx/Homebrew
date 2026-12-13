@@ -89,13 +89,14 @@ static const kl_shape t_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
-void write_vram_update_header(uint8_t *update_list, uint8_t payload_size, uint8_t x, uint8_t y)
+uint8_t *write_vram_update_header(uint8_t payload_size, uint8_t x, uint8_t y)
 {
 	uint16_t address = NTADR_A(x, y);
 	update_list[0] = NT_UPD_HORZ | (address >> 8);
 	update_list[1] = address & 0xff;
 	update_list[2] = payload_size;
 	update_list[3 + payload_size] = NT_UPD_EOF;
+	return &update_list[3];
 }
 
 const uint8_t palette[] = {
@@ -313,25 +314,25 @@ void wait_for_vram_update(const uint8_t *update_list)
 
 void print_frame_counter(void)
 {
-	write_vram_update_header(update_list, 12, 0, 1);
-	update_list[3] = 'F';
-	update_list[4] = 'r';
-	update_list[5] = 'a';
-	update_list[6] = 'm';
-	update_list[7] = 'e';
-	update_list[8] = ':';
-	memfill(&update_list[9], ' ', 6);
-	format_u16((char *)&update_list[10], frame_counter);
+	uint8_t *const payload = write_vram_update_header(12, 0, 1);
+	payload[0] = 'F';
+	payload[1] = 'r';
+	payload[2] = 'a';
+	payload[3] = 'm';
+	payload[4] = 'e';
+	payload[5] = ':';
+	memfill(&payload[6], ' ', 6);
+	format_u16((char *)&payload[7], frame_counter);
 	wait_for_vram_update(update_list);
 }
 
 void print_field_border(uint8_t y)
 {
 	uint8_t i;
-	write_vram_update_header(update_list, KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
+	uint8_t *const payload = write_vram_update_header(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
 	for (i = 0; i < (KL_FIELD_WIDTH + 2); ++i)
 	{
-		update_list[3 + i] = '-';
+		payload[i] = '-';
 	}
 	wait_for_vram_update(update_list);
 }
@@ -343,16 +344,16 @@ void print_field_borders(void)
 
 void print_game_over(void)
 {
-	write_vram_update_header(update_list, 9, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y);
-	update_list[3] = 'G';
-	update_list[4] = 'a';
-	update_list[5] = 'm';
-	update_list[6] = 'e';
-	update_list[7] = ' ';
-	update_list[8] = 'O';
-	update_list[9] = 'v';
-	update_list[10] = 'e';
-	update_list[11] = 'r';
+	uint8_t *const payload = write_vram_update_header(9, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y);
+	payload[0] = 'G';
+	payload[1] = 'a';
+	payload[2] = 'm';
+	payload[3] = 'e';
+	payload[4] = ' ';
+	payload[5] = 'O';
+	payload[6] = 'v';
+	payload[7] = 'e';
+	payload[8] = 'r';
 	wait_for_vram_update(update_list);
 }
 
@@ -361,8 +362,8 @@ void print_field(kl_visible_state *visible)
 	uint8_t i, j;
 	for (j = 0; j < KL_FIELD_HEIGHT; ++j)
 	{
-		write_vram_update_header(update_list, KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
-		update_list[3] = '|';
+		uint8_t *const payload = write_vram_update_header(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		payload[0] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
 			bool has_block = false;
@@ -375,9 +376,9 @@ void print_field(kl_visible_state *visible)
 			{
 				has_block = true;
 			}
-			update_list[4 + i] = has_block ? KL_BLOCK_CHAR : ' ';
+			payload[1 + i] = has_block ? KL_BLOCK_CHAR : ' ';
 		}
-		update_list[4 + KL_FIELD_WIDTH] = '|';
+		payload[1 + KL_FIELD_WIDTH] = '|';
 		wait_for_vram_update(update_list);
 	}
 }
