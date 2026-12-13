@@ -572,7 +572,7 @@ void print_game_over(void)
 
 void erase_game_over(void)
 {
-	uint8_t *const payload = write_vram_update_header(9, 10, 2);
+	uint8_t *const payload = write_vram_update_header(9, 11, 2);
 	payload[0] = ' ';
 	payload[1] = ' ';
 	payload[2] = ' ';
