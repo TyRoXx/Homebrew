@@ -65,6 +65,13 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
+void wait_for_vram_update(const uint8_t *update_list)
+{
+	ppu_wait_nmi();
+	++frame_counter;
+	set_vram_update(update_list);
+}
+
 void print_frame_counter(void)
 {
 	uint8_t i;
@@ -76,14 +83,12 @@ void print_frame_counter(void)
 	update_list[7] = 'e';
 	update_list[8] = ':';
 	update_list[9] = ' ';
-	++frame_counter;
 	for (i = 10; i < 15; ++i)
 	{
 		update_list[i] = ' ';
 	}
 	format_u16((char *)&update_list[10], frame_counter);
-	ppu_wait_nmi();
-	set_vram_update(update_list);
+	wait_for_vram_update(update_list);
 }
 
 void print_hello(void)
@@ -101,8 +106,7 @@ void print_hello(void)
 	update_list[12] = 'i';
 	update_list[13] = '!';
 	update_list[14] = ' ';
-	ppu_wait_nmi();
-	set_vram_update(update_list);
+	wait_for_vram_update(update_list);
 }
 
 void main(void)
