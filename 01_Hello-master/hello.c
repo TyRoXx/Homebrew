@@ -6,6 +6,7 @@
 
 #include "LIB/neslib.h"
 #include "LIB/nesdoug.h"
+#include <stdint.h>
 
 #define BLACK 0x0f
 #define DK_GY 0x00
@@ -19,17 +20,15 @@
 // all variables should be global for speed
 // zeropage global is even faster
 
-unsigned short frame_counter = 0;
-unsigned short decimal_value;
+uint16_t frame_counter = 0;
+uint16_t decimal_value;
 
-const unsigned char text_counter[] = "00000      ";
-
-unsigned char update_list[] = {
+uint8_t update_list[] = {
 	NT_UPD_HORZ | (NTADR_A(6, 14) >> 8), NTADR_A(6, 14) & 0xff,
 	11, '0', '0', '0', '0', '0', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
-const unsigned char palette[] = {
+const uint8_t palette[] = {
 	BLACK, DK_GY, LT_GY, WHITE,
 	0, 0, 0, 0,
 	0, 0, 0, 0,
