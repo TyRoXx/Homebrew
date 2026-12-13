@@ -23,8 +23,12 @@
 uint16_t frame_counter = 0;
 
 uint8_t update_list[] = {
-	NT_UPD_HORZ | (NTADR_A(6, 14) >> 8), NTADR_A(6, 14) & 0xff,
-	12, 'F', 'r', 'a', 'm', 'e', ':', ' ', ' ', ' ', ' ', ' ', ' ',
+	// VRAM update header will be written here by write_vram_update_header()
+	0, 0,
+	// length of NT_UPD_HORZ data
+	12,
+	// data
+	'F', 'r', 'a', 'm', 'e', ':', ' ', ' ', ' ', ' ', ' ', ' ',
 	NT_UPD_EOF};
 
 void write_vram_update_header(uint8_t *update_list, uint8_t x, uint8_t y)
@@ -77,7 +81,7 @@ void main(void)
 	{
 		uint8_t i;
 		ppu_wait_nmi(); // wait one frame
-		write_vram_update_header(update_list, 6, 14);
+		write_vram_update_header(update_list, 0, 1);
 		++frame_counter;
 		for (i = 10; i < 15; ++i)
 		{
