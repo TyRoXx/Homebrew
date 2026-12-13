@@ -156,6 +156,24 @@ static const kl_shape double_dot_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
+static const kl_shape three_square_shape = {
+	{1, 1, 1, 0,
+	 1, 1, 1, 0,
+	 1, 1, 1, 0,
+	 0, 0, 0, 0}};
+
+static const kl_shape four_square_shape = {
+	{1, 1, 1, 1,
+	 1, 1, 1, 1,
+	 1, 1, 1, 1,
+	 1, 1, 1, 1}};
+
+static const kl_shape middle_line_shape = {
+	{1, 0, 0, 0,
+	 1, 0, 0, 0,
+	 1, 0, 0, 0,
+	 0, 0, 0, 0}};
+
 void normalize_shape(const kl_shape *src, kl_shape *dst)
 {
 	uint8_t x, y;
@@ -304,7 +322,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 void pop_next_shape(kl_shape *shape)
 {
 	const uint8_t random = rand8();
-	switch (random % 12)
+	switch (random % 15)
 	{
 	case 0:
 		normalize_shape(&square_shape, shape);
@@ -341,6 +359,15 @@ void pop_next_shape(kl_shape *shape)
 		break;
 	case 11:
 		normalize_shape(&double_dot_shape, shape);
+		break;
+	case 12:
+		normalize_shape(&three_square_shape, shape);
+		break;
+	case 13:
+		normalize_shape(&four_square_shape, shape);
+		break;
+	case 14:
+		normalize_shape(&middle_line_shape, shape);
 		break;
 	}
 }
