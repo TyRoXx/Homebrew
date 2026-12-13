@@ -24,7 +24,6 @@
 	.export		_format_u16
 	.export		_wait_for_vram_update
 	.export		_print_frame_counter
-	.export		_print_hello
 	.export		_print_pad
 	.export		_main
 
@@ -192,7 +191,7 @@ L0038:	jsr     staxysp
 ;
 ; return output;
 ;
-	jmp     L0116
+	jmp     L00E7
 ;
 ; uint8_t digit = value / divisor;
 ;
@@ -210,14 +209,14 @@ L003B:	ldy     #$06
 ;
 	ldy     #$00
 	lda     (sp),y
-	bne     L0115
+	bne     L00E6
 	iny
 	lda     (sp),y
 	bne     L0041
 ;
 ; *output++ = '0' + digit;
 ;
-L0115:	ldy     #$07
+L00E6:	ldy     #$07
 	lda     (sp),y
 	tax
 	dey
@@ -277,7 +276,7 @@ L003D:	ldy     #$01
 ;
 ; return output;
 ;
-L0116:	ldy     #$06
+L00E7:	ldy     #$06
 	lda     (sp),y
 	tax
 	dey
@@ -394,7 +393,7 @@ L0052:	ldy     #$01
 ;
 	lda     #$0A
 	ldy     #$00
-L0117:	sta     (sp),y
+L00E8:	sta     (sp),y
 	cmp     #$10
 	bcs     L0070
 ;
@@ -411,7 +410,7 @@ L0117:	sta     (sp),y
 	clc
 	lda     #$01
 	adc     (sp),y
-	jmp     L0117
+	jmp     L00E8
 ;
 ; format_u16((char *)&update_list[10], frame_counter);
 ;
@@ -435,103 +434,6 @@ L0070:	lda     #<(_update_list+10)
 .endproc
 
 ; ---------------------------------------------------------------
-; void __near__ print_hello (void)
-; ---------------------------------------------------------------
-
-.segment	"CODE"
-
-.proc	_print_hello: near
-
-.segment	"CODE"
-
-;
-; write_vram_update_header(update_list, 0, 3);
-;
-	jsr     decsp3
-	lda     #<(_update_list)
-	ldy     #$01
-	sta     (sp),y
-	iny
-	lda     #>(_update_list)
-	sta     (sp),y
-	lda     #$00
-	tay
-	sta     (sp),y
-	lda     #$03
-	jsr     _write_vram_update_header
-;
-; update_list[3] = 'H';
-;
-	lda     #$48
-	sta     _update_list+3
-;
-; update_list[4] = 'e';
-;
-	lda     #$65
-	sta     _update_list+4
-;
-; update_list[5] = 'l';
-;
-	lda     #$6C
-	sta     _update_list+5
-;
-; update_list[6] = 'l';
-;
-	sta     _update_list+6
-;
-; update_list[7] = 'o';
-;
-	lda     #$6F
-	sta     _update_list+7
-;
-; update_list[8] = ' ';
-;
-	lda     #$20
-	sta     _update_list+8
-;
-; update_list[9] = 'R';
-;
-	lda     #$52
-	sta     _update_list+9
-;
-; update_list[10] = 'o';
-;
-	lda     #$6F
-	sta     _update_list+10
-;
-; update_list[11] = 'x';
-;
-	lda     #$78
-	sta     _update_list+11
-;
-; update_list[12] = 'i';
-;
-	lda     #$69
-	sta     _update_list+12
-;
-; update_list[13] = '!';
-;
-	lda     #$21
-	sta     _update_list+13
-;
-; update_list[14] = ' ';
-;
-	lda     #$20
-	sta     _update_list+14
-;
-; update_list[15] = ' ';
-;
-	sta     _update_list+15
-;
-; wait_for_vram_update(update_list);
-;
-	lda     #<(_update_list)
-	ldx     #>(_update_list)
-	jmp     _wait_for_vram_update
-
-.endproc
-
-; ---------------------------------------------------------------
 ; void __near__ print_pad (unsigned char)
 ; ---------------------------------------------------------------
 
@@ -546,7 +448,7 @@ L0070:	lda     #<(_update_list+10)
 ;
 	jsr     pusha
 ;
-; write_vram_update_header(update_list, 0, 5);
+; write_vram_update_header(update_list, 16, 1);
 ;
 	jsr     decsp3
 	lda     #<(_update_list)
@@ -555,10 +457,10 @@ L0070:	lda     #<(_update_list+10)
 	iny
 	lda     #>(_update_list)
 	sta     (sp),y
-	lda     #$00
-	tay
+	lda     #$10
+	ldy     #$00
 	sta     (sp),y
-	lda     #$05
+	lda     #$01
 	jsr     _write_vram_update_header
 ;
 ; update_list[3] = 'P';
@@ -591,81 +493,81 @@ L0070:	lda     #<(_update_list+10)
 	ldy     #$00
 	lda     (sp),y
 	and     #$08
-	beq     L0118
+	beq     L00E9
 	lda     #$5E
-	jmp     L0119
-L0118:	lda     #$20
-L0119:	sta     _update_list+8
+	jmp     L00EA
+L00E9:	lda     #$20
+L00EA:	sta     _update_list+8
 ;
 ; update_list[9] = (pad & PAD_DOWN) ? 'v' : ' ';
 ;
 	lda     (sp),y
 	and     #$04
-	beq     L011A
+	beq     L00EB
 	lda     #$76
-	jmp     L011B
-L011A:	lda     #$20
-L011B:	sta     _update_list+9
+	jmp     L00EC
+L00EB:	lda     #$20
+L00EC:	sta     _update_list+9
 ;
 ; update_list[10] = (pad & PAD_LEFT) ? '<' : ' ';
 ;
 	lda     (sp),y
 	and     #$02
-	beq     L011C
+	beq     L00ED
 	lda     #$3C
-	jmp     L011D
-L011C:	lda     #$20
-L011D:	sta     _update_list+10
+	jmp     L00EE
+L00ED:	lda     #$20
+L00EE:	sta     _update_list+10
 ;
 ; update_list[11] = (pad & PAD_RIGHT) ? '>' : ' ';
 ;
 	lda     (sp),y
 	and     #$01
-	beq     L011E
+	beq     L00EF
 	lda     #$3E
-	jmp     L011F
-L011E:	lda     #$20
-L011F:	sta     _update_list+11
+	jmp     L00F0
+L00EF:	lda     #$20
+L00F0:	sta     _update_list+11
 ;
 ; update_list[12] = (pad & PAD_A) ? 'A' : ' ';
 ;
 	lda     (sp),y
 	and     #$80
-	beq     L0120
+	beq     L00F1
 	lda     #$41
-	jmp     L0121
-L0120:	lda     #$20
-L0121:	sta     _update_list+12
+	jmp     L00F2
+L00F1:	lda     #$20
+L00F2:	sta     _update_list+12
 ;
 ; update_list[13] = (pad & PAD_B) ? 'B' : ' ';
 ;
 	lda     (sp),y
 	and     #$40
-	beq     L0122
+	beq     L00F3
 	lda     #$42
-	jmp     L0123
-L0122:	lda     #$20
-L0123:	sta     _update_list+13
+	jmp     L00F4
+L00F3:	lda     #$20
+L00F4:	sta     _update_list+13
 ;
 ; update_list[14] = (pad & PAD_SELECT) ? 'S' : ' ';
 ;
 	lda     (sp),y
 	and     #$20
-	beq     L0124
+	beq     L00F5
 	lda     #$53
-	jmp     L0125
-L0124:	lda     #$20
-L0125:	sta     _update_list+14
+	jmp     L00F6
+L00F5:	lda     #$20
+L00F6:	sta     _update_list+14
 ;
 ; update_list[15] = (pad & PAD_START) ? 'T' : ' ';
 ;
 	lda     (sp),y
 	and     #$10
-	beq     L0126
+	beq     L00F7
 	lda     #$54
-	jmp     L0127
-L0126:	lda     #$20
-L0127:	sta     _update_list+15
+	jmp     L00F8
+L00F7:	lda     #$20
+L00F8:	sta     _update_list+15
 ;
 ; wait_for_vram_update(update_list);
 ;
@@ -706,17 +608,13 @@ L0127:	sta     _update_list+15
 ;
 ; const uint8_t pad = pad_poll(0);
 ;
-L010A:	lda     #$00
+L00DC:	lda     #$00
 	jsr     _pad_poll
 	jsr     pusha
 ;
 ; print_frame_counter();
 ;
 	jsr     _print_frame_counter
-;
-; print_hello();
-;
-	jsr     _print_hello
 ;
 ; print_pad(pad);
 ;
@@ -730,7 +628,7 @@ L010A:	lda     #$00
 ;
 ; while (1)
 ;
-	jmp     L010A
+	jmp     L00DC
 
 .endproc
 

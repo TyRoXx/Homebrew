@@ -91,28 +91,9 @@ void print_frame_counter(void)
 	wait_for_vram_update(update_list);
 }
 
-void print_hello(void)
-{
-	write_vram_update_header(update_list, 0, 3);
-	update_list[3] = 'H';
-	update_list[4] = 'e';
-	update_list[5] = 'l';
-	update_list[6] = 'l';
-	update_list[7] = 'o';
-	update_list[8] = ' ';
-	update_list[9] = 'R';
-	update_list[10] = 'o';
-	update_list[11] = 'x';
-	update_list[12] = 'i';
-	update_list[13] = '!';
-	update_list[14] = ' ';
-	update_list[15] = ' ';
-	wait_for_vram_update(update_list);
-}
-
 void print_pad(uint8_t pad)
 {
-	write_vram_update_header(update_list, 0, 5);
+	write_vram_update_header(update_list, 16, 1);
 	update_list[3] = 'P';
 	update_list[4] = 'a';
 	update_list[5] = 'd';
@@ -138,7 +119,6 @@ void main(void)
 	{
 		const uint8_t pad = pad_poll(0);
 		print_frame_counter();
-		print_hello();
 		print_pad(pad);
 	}
 }
