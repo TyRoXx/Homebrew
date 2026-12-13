@@ -144,6 +144,19 @@ kl_field_cell read_field_cell(uint8_t x, uint8_t y)
 	return (field.groups[group_index] >> (x % 8)) & 1;
 }
 
+void write_field_cell(uint8_t x, uint8_t y, kl_field_cell value)
+{
+	const uint16_t group_index = ((y * KL_FIELD_WIDTH) + x) / 8;
+	if (value)
+	{
+		field.groups[group_index] |= (1 << (x % 8));
+	}
+	else
+	{
+		field.groups[group_index] &= ~(1 << (x % 8));
+	}
+}
+
 void print_field(void)
 {
 	uint8_t i, j;
@@ -162,12 +175,27 @@ void print_field(void)
 	}
 }
 
-void auto_fall(void)
+void spawn_piece(void)
 {
-	falling_piece.y++;
+	falling_piece.y = 0;
+	falling_piece.x = KL_FIELD_WIDTH / 2;
 }
 
-void update_logic(void)
+void auto_fall(void)
+{
+	if (falling_piece.y < (KL_FIELD_HEIGHT - 1))
+	{
+		if (!read_field_cell(falling_piece.x, falling_piece.y + 1))
+		{
+			falling_piece.y++;
+			return;
+		}
+	}
+	write_field_cell(falling_piece.x, falling_piece.y, 1);
+	spawn_piece();
+}
+
+void update_logic(uint8_t pad)
 {
 	// handle overflow
 	kl_timespan delta = (frame_counter < last_logic_update_time) ? (0xFF - last_logic_update_time + frame_counter + 1) : (frame_counter - last_logic_update_time);
@@ -177,6 +205,20 @@ void update_logic(void)
 		delta -= KL_AUTO_FALLING_INTERVAL;
 		last_logic_update_time += KL_AUTO_FALLING_INTERVAL;
 	}
+	if (pad & PAD_LEFT)
+	{
+		if (falling_piece.x > 0)
+		{
+			falling_piece.x--;
+		}
+	}
+	if (pad & PAD_RIGHT)
+	{
+		if (falling_piece.x < KL_FIELD_WIDTH - 1)
+		{
+			falling_piece.x++;
+		}
+	}
 }
 
 void main(void)
@@ -184,10 +226,11 @@ void main(void)
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
+	spawn_piece();
 	while (1)
 	{
 		const uint8_t pad = pad_poll(0);
-		update_logic();
+		update_logic(pad);
 		print_frame_counter();
 		print_pad(pad);
 		print_field();
