@@ -38,6 +38,7 @@ typedef struct
 
 typedef struct
 {
+	bool is_game_over;
 	kl_falling_piece falling_piece;
 	kl_field field;
 } kl_visible_state;
@@ -113,10 +114,17 @@ void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value
 	field->cells[index] = value;
 }
 
-void spawn_piece(kl_falling_piece *falling_piece)
+void spawn_piece(kl_visible_state *visible)
 {
-	falling_piece->y = 0;
-	falling_piece->x = KL_FIELD_WIDTH / 2;
+	const uint8_t x = KL_FIELD_WIDTH / 2;
+	const uint8_t y = 0;
+	if (read_field_cell(&game_state.field, x, y))
+	{
+		visible->is_game_over = true;
+		return;
+	}
+	visible->falling_piece.x = x;
+	visible->falling_piece.y = y;
 }
 
 void fall_one_line(kl_visible_state *visible)
@@ -130,7 +138,7 @@ void fall_one_line(kl_visible_state *visible)
 		}
 	}
 	write_field_cell(&visible->field, visible->falling_piece.x, visible->falling_piece.y, 1);
-	spawn_piece(&visible->falling_piece);
+	spawn_piece(visible);
 }
 
 void update_logic(kl_visible_state *visible, uint8_t pad)
@@ -245,6 +253,26 @@ void print_field_borders(void)
 	print_field_border(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
 }
 
+void print_game_over(void)
+{
+	uint8_t i;
+	write_vram_update_header(update_list, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y);
+	update_list[3] = 'G';
+	update_list[4] = 'a';
+	update_list[5] = 'm';
+	update_list[6] = 'e';
+	update_list[7] = ' ';
+	update_list[8] = 'O';
+	update_list[9] = 'v';
+	update_list[10] = 'e';
+	update_list[11] = 'r';
+	for (i = 12; i < 16; ++i)
+	{
+		update_list[i] = ' ';
+	}
+	wait_for_vram_update(update_list);
+}
+
 void print_field(kl_visible_state *visible)
 {
 	uint8_t i, j;
@@ -270,11 +298,15 @@ void main(void)
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
-	spawn_piece(&game_state.falling_piece);
+	spawn_piece(&game_state);
 	while (1)
 	{
 		print_frame_counter();
 		game_state_snapshot_for_printing = game_state;
+		if (game_state.is_game_over)
+		{
+			print_game_over();
+		}
 		print_field(&game_state_snapshot_for_printing);
 		print_field_borders();
 	}
