@@ -214,14 +214,25 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 	}
 }
 
+bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
+{
+	visible->falling_piece.x += dx;
+	visible->falling_piece.y += dy;
+	if (has_collision(&visible->field, &visible->falling_piece))
+	{
+		visible->falling_piece.x -= dx;
+		visible->falling_piece.y -= dy;
+		return false;
+	}
+	return true;
+}
+
 void fall_one_line(kl_visible_state *visible)
 {
-	visible->falling_piece.y++;
-	if (!has_collision(&visible->field, &visible->falling_piece))
+	if (try_move(visible, 0, 1))
 	{
 		return;
 	}
-	visible->falling_piece.y--;
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	spawn_piece(visible);
 }
@@ -256,10 +267,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			is_moving_manually = true;
 			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
 			{
-				if (visible->falling_piece.x > 0)
-				{
-					visible->falling_piece.x--;
-				}
+				try_move(visible, -1, 0);
 				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
 			}
 		}
@@ -268,10 +276,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			is_moving_manually = true;
 			if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
 			{
-				if (visible->falling_piece.x < (KL_FIELD_WIDTH - 1))
-				{
-					visible->falling_piece.x++;
-				}
+				try_move(visible, 1, 0);
 				next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
 			}
 		}
