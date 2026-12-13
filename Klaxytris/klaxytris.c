@@ -73,6 +73,7 @@ bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
 bool is_field_line_dirty[KL_FIELD_HEIGHT];
+uint16_t last_score_printed = 0;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -325,6 +326,10 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 	uint8_t x, y;
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
+		is_field_line_dirty[piece->y + y] = true;
+	}
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
 			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
@@ -437,6 +442,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		{
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
+			last_score_printed = 0xffff;
 			memfill(visible->field.cells, 0, sizeof(visible->field.cells));
 			spawn_piece(visible);
 			break;
@@ -538,7 +544,13 @@ void wait_for_vram_update(const uint8_t *update_list)
 
 void print_score(uint16_t score)
 {
-	uint8_t *const payload = write_vram_update_header(12, 0, 1);
+	uint8_t *payload;
+	if (score == last_score_printed)
+	{
+		return;
+	}
+	last_score_printed = score;
+	payload = write_vram_update_header(12, 0, 1);
 	payload[0] = 'S';
 	payload[1] = 'c';
 	payload[2] = 'o';
