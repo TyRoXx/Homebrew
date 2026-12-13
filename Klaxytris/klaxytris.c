@@ -519,6 +519,36 @@ void print_start_screen(void)
 	wait_for_vram_update(update_list);
 }
 
+void print_game_over(void)
+{
+	uint8_t *const payload = write_vram_update_header(9, 11, 2);
+	payload[0] = 'G';
+	payload[1] = 'a';
+	payload[2] = 'm';
+	payload[3] = 'e';
+	payload[4] = ' ';
+	payload[5] = 'O';
+	payload[6] = 'v';
+	payload[7] = 'e';
+	payload[8] = 'r';
+	wait_for_vram_update(update_list);
+}
+
+void erase_game_over(void)
+{
+	uint8_t *const payload = write_vram_update_header(9, 10, 2);
+	payload[0] = ' ';
+	payload[1] = ' ';
+	payload[2] = ' ';
+	payload[3] = ' ';
+	payload[4] = ' ';
+	payload[5] = ' ';
+	payload[6] = ' ';
+	payload[7] = ' ';
+	payload[8] = ' ';
+	wait_for_vram_update(update_list);
+}
+
 void print_field(kl_visible_state *visible)
 {
 	uint8_t i, j;
@@ -559,12 +589,18 @@ void main(void)
 			print_start_screen();
 			break;
 		case KL_SCREEN_GAME_OVER:
+			print_game_over();
+			print_score(game_state_snapshot_for_printing.score);
+			print_field(&game_state_snapshot_for_printing);
+			print_field_borders();
+			break;
 		case KL_SCREEN_GAME:
 			if (!has_seeded_rng)
 			{
 				set_rand(frame_counter);
 				has_seeded_rng = true;
 			}
+			erase_game_over();
 			print_score(game_state_snapshot_for_printing.score);
 			print_field(&game_state_snapshot_for_printing);
 			print_field_borders();
