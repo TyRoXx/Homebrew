@@ -530,12 +530,6 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		for (;;)
 		{
 			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->score);
-			if (next_auto_fall_time >= auto_fall_interval)
-			{
-				fall_one_line(visible);
-				next_auto_fall_time -= auto_fall_interval;
-				continue;
-			}
 			if (pad & PAD_DOWN)
 			{
 				is_moving_manually = true;
@@ -591,6 +585,12 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			else
 			{
 				is_rotate_left_button_down = false;
+			}
+			if (next_auto_fall_time >= auto_fall_interval)
+			{
+				fall_one_line(visible);
+				next_auto_fall_time -= auto_fall_interval;
+				continue;
 			}
 			break;
 		}
