@@ -164,30 +164,6 @@ static const kl_shape z_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
-static const kl_shape small_l_shape = {
-	{1, 1, 0, 0,
-	 1, 0, 0, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
-
-static const kl_shape short_line_shape = {
-	{1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
-
-static const kl_shape middle_line_shape = {
-	{1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 0, 0, 0, 0}};
-
-static const kl_shape big_t_shape = {
-	{1, 1, 1, 0,
-	 0, 1, 0, 0,
-	 0, 1, 0, 0,
-	 0, 0, 0, 0}};
-
 void normalize_shape(const kl_shape *src, kl_shape *dst)
 {
 	uint8_t x, y;
@@ -399,7 +375,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 
 void select_next_piece(kl_visible_state *visible)
 {
-	visible->next_piece = get_random_u8(10);
+	visible->next_piece = get_random_u8(6);
 }
 
 void create_shape(kl_shape *shape, kl_shape_type type)
@@ -426,18 +402,6 @@ void create_shape(kl_shape *shape, kl_shape_type type)
 		break;
 	case 6:
 		normalize_shape(&z_shape, shape);
-		break;
-	case 7:
-		normalize_shape(&small_l_shape, shape);
-		break;
-	case 8:
-		normalize_shape(&short_line_shape, shape);
-		break;
-	case 9:
-		normalize_shape(&middle_line_shape, shape);
-		break;
-	case 10:
-		normalize_shape(&big_t_shape, shape);
 		break;
 	default:
 		// unreachable
