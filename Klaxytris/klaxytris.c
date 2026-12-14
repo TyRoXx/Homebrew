@@ -11,7 +11,9 @@
 #define WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
-#define KL_BLOCK_CHAR 0x80
+#define KL_TILE_BLOCK 0x80
+#define KL_TILE_VERTICAL_BORDER 0x81
+#define KL_TILE_HORIZONTAL_BORDER 0x82
 #define KL_FIELD_WIDTH 10
 #define KL_FIELD_HEIGHT 23
 #define KL_FIELD_SCREEN_POSITION_X 10
@@ -747,7 +749,7 @@ void print_field_border_horizontally(uint8_t y)
 	uint8_t *const payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
 	for (i = 0; i < (KL_FIELD_WIDTH + 2); ++i)
 	{
-		payload[i] = '-';
+		payload[i] = KL_TILE_HORIZONTAL_BORDER;
 	}
 	wait_for_vram_update();
 }
@@ -769,7 +771,7 @@ void print_field_border_vertically(uint8_t x)
 		payload = write_vram_update_header_vertically(payload_size, x, KL_FIELD_SCREEN_POSITION_Y + i + 1);
 		for (k = 0; k < payload_size; ++k)
 		{
-			payload[k] = '|';
+			payload[k] = KL_TILE_VERTICAL_BORDER;
 		}
 		wait_for_vram_update();
 	}
@@ -878,7 +880,7 @@ void print_field(kl_visible_state *visible)
 			{
 				has_block = true;
 			}
-			payload[i] = has_block ? KL_BLOCK_CHAR : ' ';
+			payload[i] = has_block ? KL_TILE_BLOCK : ' ';
 		}
 		wait_for_vram_update();
 	}
@@ -900,7 +902,7 @@ void print_next_piece(void)
 		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y + y);
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			payload[x] = next_piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_BLOCK_CHAR : ' ';
+			payload[x] = next_piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_TILE_BLOCK : ' ';
 		}
 		wait_for_vram_update();
 	}
