@@ -21,7 +21,7 @@
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
-#define KL_MESSAGE_POSITION_X 11
+#define KL_MESSAGE_POSITION_X 10
 #define KL_MESSAGE_POSITION_Y 2
 #define KL_NEXT_PIECE_SCREEN_POSITION_X 25
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
@@ -75,6 +75,13 @@ typedef struct
 
 typedef uint8_t kl_timespan;
 
+typedef enum
+{
+	KL_MESSAGE_NONE,
+	KL_MESSAGE_START,
+	KL_MESSAGE_GAME_OVER
+} kl_message;
+
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
@@ -93,6 +100,7 @@ bool has_printed_field_borders = false;
 kl_shape_type last_next_piece_on_screen = 0xff;
 kl_shape next_piece_printing;
 uint8_t pieces_placed_on_current_level;
+kl_message last_message_printed = KL_MESSAGE_NONE;
 
 uint8_t update_list[60];
 uint8_t update_list_used = 0;
@@ -726,26 +734,43 @@ void print_field_borders(void)
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH);
 }
 
-void print_message(const char *message, uint8_t length)
+void print_message(kl_message message)
 {
-	uint8_t *const payload = write_vram_update_header_horizontally(length, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
-	memcpy(payload, message, length);
+	uint8_t *payload;
+	if (message == last_message_printed)
+	{
+		return;
+	}
+	last_message_printed = message;
+	payload = write_vram_update_header_horizontally(11, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
+	switch (message)
+	{
+	case KL_MESSAGE_NONE:
+		memcpy(payload, "           ", 11);
+		break;
+	case KL_MESSAGE_START:
+		memcpy(payload, "Press Start", 11);
+		break;
+	case KL_MESSAGE_GAME_OVER:
+		memcpy(payload, " Game Over ", 11);
+		break;
+	}
 	wait_for_vram_update();
 }
 
 void print_start_screen(void)
 {
-	print_message("Press Start", 11);
+	print_message(KL_MESSAGE_START);
 }
 
 void print_game_over(void)
 {
-	print_message("Game Over", 9);
+	print_message(KL_MESSAGE_GAME_OVER);
 }
 
 void erase_message(void)
 {
-	print_message("           ", 11);
+	print_message(KL_MESSAGE_NONE);
 }
 
 void update_field_including_falling_piece(kl_visible_state *visible)
