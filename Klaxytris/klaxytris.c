@@ -490,7 +490,7 @@ kl_timespan calculate_auto_fall_interval(uint16_t score)
 {
 	const kl_timespan base_interval = 24;
 	const kl_timespan min_interval = 2;
-	const kl_timespan speedup = score / 100;
+	const kl_timespan speedup = score / 50;
 	const kl_timespan max_speedup = base_interval - min_interval;
 	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
 	return interval;
