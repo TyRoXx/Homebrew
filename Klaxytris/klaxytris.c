@@ -8,6 +8,7 @@
 #include "LIB/nesdoug.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 
 #define BLACK 0x0f
 #define DK_GY 0x00
@@ -342,7 +343,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 
 void select_next_piece(kl_visible_state *visible)
 {
-	game_state.next_piece = rand8() % 11;
+	game_state.next_piece = rand() % 11;
 }
 
 void create_shape(kl_shape *shape, kl_shape_type type)
@@ -817,7 +818,7 @@ void main(void)
 		case KL_SCREEN_GAME:
 			if (!has_seeded_rng)
 			{
-				set_rand(frame_counter);
+				srand(frame_counter);
 				has_seeded_rng = true;
 			}
 			print_game_screen();
