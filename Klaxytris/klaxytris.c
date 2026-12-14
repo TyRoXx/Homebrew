@@ -27,7 +27,11 @@
 #define KL_SCORE_PER_LINE 10
 
 typedef bool kl_field_cell;
-typedef kl_field_cell kl_field_row[KL_FIELD_WIDTH];
+typedef struct
+{
+	// Each bit represents a cell in the row, 1 for filled, 0 for empty
+	uint16_t cells;
+} kl_field_row;
 
 typedef struct
 {
@@ -264,14 +268,24 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
+kl_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
+{
+	return (row->cells >> x) & 1;
+}
+
+void write_row_cell(kl_field_row *row, uint8_t x, kl_field_cell value)
+{
+	row->cells = (row->cells & ~(1 << x)) | (value << x);
+}
+
 kl_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
-	return field->rows[y][x];
+	return read_row_cell(&field->rows[y], x);
 }
 
 void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value)
 {
-	field->rows[y][x] = value;
+	write_row_cell(&field->rows[y], x, value);
 	is_field_line_dirty[y] = true;
 }
 
