@@ -110,6 +110,7 @@ uint8_t update_list_used = 0;
 // clang-format off
 #pragma bss-name(push, "SAVE_RAM")
 // clang-format on
+uint16_t save_game_version;
 uint16_t saved_high_score;
 // clang-format off
 #pragma bss-name(pop)
@@ -248,6 +249,23 @@ void rotate_shape(const kl_shape *src, kl_shape *dst, bool rotate_left)
 bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 {
 	return row1->cells == row2->cells;
+}
+
+uint16_t load_high_score(void)
+{
+	switch (save_game_version)
+	{
+	case 0:
+		return saved_high_score;
+	default:
+		return 0;
+	}
+}
+
+void save_high_score(uint16_t high_score)
+{
+	save_game_version = 0;
+	saved_high_score = high_score;
 }
 
 bool is_update_list_full(void)
@@ -421,9 +439,9 @@ void spawn_piece(kl_visible_state *visible)
 	if (has_collision(&game_state.field, &new_piece))
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
-		if (game_state.score > saved_high_score)
+		if (game_state.score > load_high_score())
 		{
-			saved_high_score = game_state.score;
+			save_high_score(game_state.score);
 		}
 		return;
 	}
@@ -782,7 +800,7 @@ void print_high_score(void)
 	payload[3] = 'h';
 	payload[4] = ':';
 	memfill(&payload[5], ' ', 6);
-	format_u16((char *)&payload[6], saved_high_score);
+	format_u16((char *)&payload[6], load_high_score());
 	wait_for_vram_update();
 }
 
