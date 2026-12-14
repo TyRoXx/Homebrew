@@ -12,8 +12,11 @@
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
 #define KL_TILE_BLOCK 0x80
-#define KL_TILE_VERTICAL_BORDER 0x81
-#define KL_TILE_HORIZONTAL_BORDER 0x82
+#define KL_TILE_BORDER_VERTICAL_RIGHT 0x81
+#define KL_TILE_BORDER_VERTICAL_LEFT 0x85
+#define KL_TILE_BORDER_HORIZONTAL 0x82
+#define KL_TILE_CORNER_BOTTOM_RIGHT 0x83
+#define KL_TILE_CORNER_BOTTOM_LEFT 0x84
 #define KL_FIELD_WIDTH 10
 #define KL_FIELD_HEIGHT 23
 #define KL_FIELD_SCREEN_POSITION_X 10
@@ -747,14 +750,16 @@ void print_field_border_horizontally(uint8_t y)
 {
 	uint8_t i;
 	uint8_t *const payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
-	for (i = 0; i < (KL_FIELD_WIDTH + 2); ++i)
+	payload[0] = KL_TILE_CORNER_BOTTOM_LEFT;
+	for (i = 1; i < (KL_FIELD_WIDTH + 1); ++i)
 	{
-		payload[i] = KL_TILE_HORIZONTAL_BORDER;
+		payload[i] = KL_TILE_BORDER_HORIZONTAL;
 	}
+	payload[KL_FIELD_WIDTH + 1] = KL_TILE_CORNER_BOTTOM_RIGHT;
 	wait_for_vram_update();
 }
 
-void print_field_border_vertically(uint8_t x)
+void print_field_border_vertically(uint8_t x, bool is_right)
 {
 	uint8_t i, k;
 	uint8_t *payload;
@@ -771,7 +776,7 @@ void print_field_border_vertically(uint8_t x)
 		payload = write_vram_update_header_vertically(payload_size, x, KL_FIELD_SCREEN_POSITION_Y + i + 1);
 		for (k = 0; k < payload_size; ++k)
 		{
-			payload[k] = KL_TILE_VERTICAL_BORDER;
+			payload[k] = is_right ? KL_TILE_BORDER_VERTICAL_RIGHT : KL_TILE_BORDER_VERTICAL_LEFT;
 		}
 		wait_for_vram_update();
 	}
@@ -785,8 +790,8 @@ void print_field_borders(void)
 	}
 	has_printed_field_borders = true;
 	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
-	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1);
-	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH);
+	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1, false);
+	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH, true);
 }
 
 void print_message(kl_message message)
