@@ -593,6 +593,7 @@ void flush_vram_update_list(void)
 	set_vram_update(update_list);
 	ppu_wait_nmi();
 	set_vram_update(NULL);
+	update_list[0] = NT_UPD_EOF;
 	update_list_used = 0;
 	++frame_counter;
 	handle_input();
