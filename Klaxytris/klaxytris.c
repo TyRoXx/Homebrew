@@ -85,16 +85,8 @@ kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
 
-uint8_t update_list[] = {
-	// VRAM update header will be written here by write_vram_update_header()
-	0, 0,
-	// length of payload
-	KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE,
-	// data
-	0, 0, 0, 0, 0,
-	0, 0, 0, 0, 0,
-	0, 0, 0,
-	NT_UPD_EOF};
+uint8_t update_list[30];
+uint8_t update_list_used = 0;
 
 static const kl_shape square_shape = {
 	{1, 1, 0, 0,
@@ -237,24 +229,37 @@ bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 	return row1->cells == row2->cells;
 }
 
+bool is_update_list_full(void)
+{
+	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
+	return (update_list_used + max_update_size + 1) > sizeof(update_list);
+}
+
+uint8_t *allocate_vram_update(uint8_t payload_size)
+{
+	uint8_t *update = update_list + update_list_used;
+	update_list_used += 3 + payload_size;
+	update[2] = payload_size;
+	update[3 + payload_size] = NT_UPD_EOF;
+	return update;
+}
+
 uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, uint8_t y)
 {
+	uint8_t *update = allocate_vram_update(payload_size);
 	uint16_t address = NTADR_A(x, y);
-	update_list[0] = NT_UPD_HORZ | (address >> 8);
-	update_list[1] = address & 0xff;
-	update_list[2] = payload_size;
-	update_list[3 + payload_size] = NT_UPD_EOF;
-	return &update_list[3];
+	update[0] = NT_UPD_HORZ | (address >> 8);
+	update[1] = address & 0xff;
+	return &update[3];
 }
 
 uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, uint8_t y)
 {
 	uint16_t address = NTADR_A(x, y);
-	update_list[0] = NT_UPD_VERT | (address >> 8);
-	update_list[1] = address & 0xff;
-	update_list[2] = payload_size;
-	update_list[3 + payload_size] = NT_UPD_EOF;
-	return &update_list[3];
+	uint8_t *update = allocate_vram_update(payload_size);
+	update[0] = NT_UPD_VERT | (address >> 8);
+	update[1] = address & 0xff;
+	return &update[3];
 }
 
 const uint8_t palette[] = {
@@ -585,9 +590,14 @@ void handle_input(void)
 
 void wait_for_vram_update(const uint8_t *update_list)
 {
+	if (!is_update_list_full())
+	{
+		return;
+	}
 	set_vram_update(update_list);
 	ppu_wait_nmi();
 	set_vram_update(NULL);
+	update_list_used = 0;
 	++frame_counter;
 	handle_input();
 }
