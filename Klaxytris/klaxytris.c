@@ -1,9 +1,4 @@
-/*	simple Hello World, for cc65, for NES
- *  writing to the screen with rendering disabled
- *	using neslib
- *	Doug Fraker 2018
- */
-
+// Language: C89
 #include "LIB/neslib.h"
 #include "LIB/nesdoug.h"
 #include <stdint.h>
@@ -30,6 +25,10 @@
 #define KL_MESSAGE_POSITION_Y 2
 #define KL_NEXT_PIECE_SCREEN_POSITION_X 25
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
+#define KL_LEVEL_SCREEN_POSITION_X 22
+#define KL_LEVEL_SCREEN_POSITION_Y 1
+#define KL_MAX_LEVEL 255
+#define KL_PIECES_PER_LEVEL 10
 
 typedef bool kl_field_cell;
 typedef struct
@@ -71,6 +70,7 @@ typedef struct
 	kl_field field;
 	uint16_t score;
 	kl_shape_type next_piece;
+	uint8_t level;
 } kl_visible_state;
 
 typedef uint8_t kl_timespan;
@@ -85,12 +85,14 @@ bool is_rotate_left_button_down = false;
 bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
-uint16_t last_score_printed = 0;
+uint16_t last_score_printed;
+uint8_t last_level_printed;
 kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
 kl_shape_type last_next_piece_on_screen = 0xff;
 kl_shape next_piece_printing;
+uint8_t pieces_placed_on_current_level;
 
 uint8_t update_list[60];
 uint8_t update_list_used = 0;
@@ -491,13 +493,22 @@ void fall_one_line(kl_visible_state *visible)
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	check_completed_lines(&visible->field, &visible->score);
 	spawn_piece(visible);
+	pieces_placed_on_current_level++;
+	if (pieces_placed_on_current_level >= KL_PIECES_PER_LEVEL)
+	{
+		pieces_placed_on_current_level = 0;
+		if (visible->level < KL_MAX_LEVEL)
+		{
+			visible->level++;
+		}
+	}
 }
 
-kl_timespan calculate_auto_fall_interval(uint16_t score)
+kl_timespan calculate_auto_fall_interval(uint8_t level)
 {
-	const kl_timespan base_interval = 24;
+	const kl_timespan base_interval = 25;
 	const kl_timespan min_interval = 2;
-	const kl_timespan speedup = score / 50;
+	const kl_timespan speedup = level;
 	const kl_timespan max_speedup = base_interval - min_interval;
 	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
 	return interval;
@@ -513,7 +524,10 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		{
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
+			visible->level = 1;
+			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
+			last_level_printed = 0xff;
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
 			select_next_piece(visible);
 			spawn_piece(visible);
@@ -529,7 +543,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		}
 		for (;;)
 		{
-			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->score);
+			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->level);
 			if (pad & PAD_DOWN)
 			{
 				is_moving_manually = true;
@@ -643,6 +657,26 @@ void print_score(uint16_t score)
 	payload[5] = ':';
 	memfill(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], score);
+	wait_for_vram_update();
+}
+
+void print_level(uint8_t level)
+{
+	uint8_t *payload;
+	if (level == last_level_printed)
+	{
+		return;
+	}
+	last_level_printed = level;
+	payload = write_vram_update_header_horizontally(12, KL_LEVEL_SCREEN_POSITION_X, KL_LEVEL_SCREEN_POSITION_Y);
+	payload[0] = 'L';
+	payload[1] = 'e';
+	payload[2] = 'v';
+	payload[3] = 'e';
+	payload[4] = 'l';
+	payload[5] = ':';
+	memfill(&payload[6], ' ', 6);
+	format_u16((char *)&payload[7], level);
 	wait_for_vram_update();
 }
 
@@ -794,6 +828,7 @@ void print_game_screen(void)
 		break;
 	}
 	print_score(game_state_snapshot_for_printing.score);
+	print_level(game_state_snapshot_for_printing.level);
 	print_field(&game_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
