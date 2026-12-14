@@ -734,7 +734,7 @@ void print_field(kl_visible_state *visible)
 			{
 				has_block = true;
 			}
-			payload[1 + i] = has_block ? KL_BLOCK_CHAR : ' ';
+			payload[i] = has_block ? KL_BLOCK_CHAR : ' ';
 		}
 		wait_for_vram_update(update_list);
 	}
