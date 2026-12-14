@@ -23,6 +23,8 @@
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
 #define KL_MESSAGE_POSITION_X 10
 #define KL_MESSAGE_POSITION_Y 2
+#define KL_HIGH_SCORE_POSITION_X 11
+#define KL_HIGH_SCORE_POSITION_Y 5
 #define KL_NEXT_PIECE_SCREEN_POSITION_X 25
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
 #define KL_LEVEL_SCREEN_POSITION_X 22
@@ -104,6 +106,14 @@ kl_message last_message_printed = KL_MESSAGE_NONE;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
+
+// clang-format off
+#pragma bss-name(push, "SAVE_RAM")
+// clang-format on
+uint16_t saved_high_score;
+// clang-format off
+#pragma bss-name(pop)
+// clang-format on
 
 static const kl_shape square_shape = {
 	{1, 1, 0, 0,
@@ -411,6 +421,10 @@ void spawn_piece(kl_visible_state *visible)
 	if (has_collision(&game_state.field, &new_piece))
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
+		if (game_state.score > saved_high_score)
+		{
+			saved_high_score = game_state.score;
+		}
 		return;
 	}
 	visible->falling_piece = new_piece;
@@ -758,9 +772,24 @@ void print_message(kl_message message)
 	wait_for_vram_update();
 }
 
+void print_high_score(void)
+{
+	uint8_t *payload;
+	payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
+	payload[0] = 'H';
+	payload[1] = 'i';
+	payload[2] = 'g';
+	payload[3] = 'h';
+	payload[4] = ':';
+	memfill(&payload[5], ' ', 6);
+	format_u16((char *)&payload[6], saved_high_score);
+	wait_for_vram_update();
+}
+
 void print_start_screen(void)
 {
 	print_message(KL_MESSAGE_START);
+	print_high_score();
 }
 
 void print_game_over(void)

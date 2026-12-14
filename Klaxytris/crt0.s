@@ -115,9 +115,10 @@ DATA_PTR:			.res 2
     .byte $4e,$45,$53,$1a
 	.byte <NES_PRG_BANKS
 	.byte <NES_CHR_BANKS
-	.byte <NES_MIRRORING|(<NES_MAPPER<<4)
+	.byte <NES_MIRRORING|$02|(<NES_MAPPER<<4) ; battery-backed PRG RAM
 	.byte <NES_MAPPER&$f0
-	.res 8,0
+	.byte 1 ; 8 KiB PRG RAM
+	.res 7,0
 
 
 
