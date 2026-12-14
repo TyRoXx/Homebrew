@@ -27,6 +27,8 @@
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
 #define KL_MESSAGE_POSITION_X 11
 #define KL_MESSAGE_POSITION_Y 2
+#define KL_NEXT_PIECE_SCREEN_POSITION_X 25
+#define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
 
 typedef bool kl_field_cell;
 typedef struct
@@ -86,6 +88,8 @@ uint16_t last_score_printed = 0;
 kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
+kl_shape_type last_next_piece_on_screen = 0xff;
+kl_shape next_piece_printing;
 
 uint8_t update_list[60];
 uint8_t update_list_used = 0;
@@ -753,6 +757,27 @@ void print_field(kl_visible_state *visible)
 	last_field_on_screen = field_including_falling_piece;
 }
 
+void print_next_piece(void)
+{
+	uint8_t x, y;
+	if (game_state_snapshot_for_printing.next_piece == last_next_piece_on_screen)
+	{
+		return;
+	}
+	last_next_piece_on_screen = game_state_snapshot_for_printing.next_piece;
+	create_shape(&next_piece_printing, last_next_piece_on_screen);
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		uint8_t *payload;
+		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y + y);
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			payload[x] = next_piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_BLOCK_CHAR : ' ';
+		}
+		wait_for_vram_update();
+	}
+}
+
 void print_game_screen(void)
 {
 	switch (game_state_snapshot_for_printing.current_screen)
@@ -770,6 +795,7 @@ void print_game_screen(void)
 	print_score(game_state_snapshot_for_printing.score);
 	print_field(&game_state_snapshot_for_printing);
 	print_field_borders();
+	print_next_piece();
 }
 
 void main(void)
