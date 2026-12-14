@@ -718,6 +718,25 @@ void print_field(kl_visible_state *visible)
 	last_field_on_screen = field_including_falling_piece;
 }
 
+void print_game_screen(void)
+{
+	switch (game_state_snapshot_for_printing.current_screen)
+	{
+	case KL_SCREEN_START:
+		// unreachable
+		break;
+	case KL_SCREEN_GAME_OVER:
+		print_game_over();
+		break;
+	case KL_SCREEN_GAME:
+		erase_message();
+		break;
+	}
+	print_score(game_state_snapshot_for_printing.score);
+	print_field(&game_state_snapshot_for_printing);
+	print_field_borders();
+}
+
 void main(void)
 {
 	ppu_off();
@@ -732,10 +751,7 @@ void main(void)
 			print_start_screen();
 			break;
 		case KL_SCREEN_GAME_OVER:
-			print_game_over();
-			print_score(game_state_snapshot_for_printing.score);
-			print_field(&game_state_snapshot_for_printing);
-			print_field_borders();
+			print_game_screen();
 			break;
 		case KL_SCREEN_GAME:
 			if (!has_seeded_rng)
@@ -743,10 +759,7 @@ void main(void)
 				set_rand(frame_counter);
 				has_seeded_rng = true;
 			}
-			erase_message();
-			print_score(game_state_snapshot_for_printing.score);
-			print_field(&game_state_snapshot_for_printing);
-			print_field_borders();
+			print_game_screen();
 			break;
 		}
 	}
