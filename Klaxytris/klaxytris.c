@@ -77,7 +77,6 @@ bool is_rotate_left_button_down = false;
 bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
-bool is_field_line_dirty[KL_FIELD_HEIGHT];
 uint16_t last_score_printed = 0;
 
 uint8_t update_list[] = {
@@ -286,7 +285,6 @@ kl_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value)
 {
 	write_row_cell(&field->rows[y], x, value);
-	is_field_line_dirty[y] = true;
 }
 
 bool has_collision(const kl_field *field, const kl_falling_piece *piece)
@@ -373,19 +371,11 @@ void spawn_piece(kl_visible_state *visible)
 		return;
 	}
 	visible->falling_piece = new_piece;
-	for (i = 0; i < KL_MAX_PIECE_HEIGHT; ++i)
-	{
-		is_field_line_dirty[new_piece.y + i] = true;
-	}
 }
 
 void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 {
 	uint8_t x, y;
-	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
-	{
-		is_field_line_dirty[piece->y + y] = true;
-	}
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
@@ -409,11 +399,6 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 		visible->falling_piece.y -= dy;
 		return false;
 	}
-	// TODO: optimize
-	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
-	{
-		is_field_line_dirty[y] = true;
-	}
 	return true;
 }
 
@@ -430,11 +415,6 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 		return;
 	}
 	visible->falling_piece.shape = rotated;
-	// TODO: optimize
-	for (y = 0; y < KL_FIELD_HEIGHT; ++y)
-	{
-		is_field_line_dirty[y] = true;
-	}
 }
 
 void check_completed_lines(kl_field *field, uint16_t *score)
@@ -469,14 +449,6 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 		}
 	}
 	*score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
-	if (completed_lines > 0)
-	{
-		// TODO: optimize
-		for (y = 0; y < KL_FIELD_HEIGHT; ++y)
-		{
-			is_field_line_dirty[y] = true;
-		}
-	}
 }
 
 void fall_one_line(kl_visible_state *visible)
@@ -690,10 +662,6 @@ void print_field(kl_visible_state *visible)
 	for (j = KL_FIELD_HEIGHT - 1; j >= 0; --j)
 	{
 		uint8_t *payload;
-		if (!is_field_line_dirty[j])
-		{
-			continue;
-		}
 		payload = write_vram_update_header(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, KL_FIELD_SCREEN_POSITION_Y + j + 1);
 		payload[0] = '|';
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
@@ -712,7 +680,6 @@ void print_field(kl_visible_state *visible)
 		}
 		payload[1 + KL_FIELD_WIDTH] = '|';
 		wait_for_vram_update(update_list);
-		is_field_line_dirty[j] = false;
 	}
 }
 
