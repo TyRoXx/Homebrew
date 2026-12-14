@@ -20,7 +20,6 @@
 #define KL_FIELD_HEIGHT 23
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
-#define KL_AUTO_FALLING_INTERVAL 24
 #define KL_MANUAL_MOVE_INTERVAL 5
 #define KL_MAX_PIECE_WIDTH 4
 #define KL_MAX_PIECE_HEIGHT 4
@@ -487,6 +486,16 @@ void fall_one_line(kl_visible_state *visible)
 	spawn_piece(visible);
 }
 
+kl_timespan calculate_auto_fall_interval(uint16_t score)
+{
+	const kl_timespan base_interval = 24;
+	const kl_timespan min_interval = 2;
+	const kl_timespan speedup = score / 100;
+	const kl_timespan max_speedup = base_interval - min_interval;
+	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
+	return interval;
+}
+
 void update_logic(kl_visible_state *visible, uint8_t pad)
 {
 	switch (visible->current_screen)
@@ -512,10 +521,11 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		}
 		for (;;)
 		{
-			if (next_auto_fall_time >= KL_AUTO_FALLING_INTERVAL)
+			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->score);
+			if (next_auto_fall_time >= auto_fall_interval)
 			{
 				fall_one_line(visible);
-				next_auto_fall_time -= KL_AUTO_FALLING_INTERVAL;
+				next_auto_fall_time -= auto_fall_interval;
 				continue;
 			}
 			if (pad & PAD_DOWN)
