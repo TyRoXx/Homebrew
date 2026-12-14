@@ -26,12 +26,13 @@
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
 
+typedef bool kl_field_cell;
+typedef kl_field_cell kl_field_row[KL_FIELD_WIDTH];
+
 typedef struct
 {
-	uint8_t cells[KL_FIELD_WIDTH * KL_FIELD_HEIGHT];
+	kl_field_row rows[KL_FIELD_HEIGHT];
 } kl_field;
-
-typedef bool kl_field_cell;
 
 typedef struct
 {
@@ -265,14 +266,12 @@ char *format_u16(char *output, uint16_t value)
 
 kl_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
-	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
-	return field->cells[index];
+	return field->rows[y][x];
 }
 
 void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value)
 {
-	const uint16_t index = (y * KL_FIELD_WIDTH) + x;
-	field->cells[index] = value;
+	field->rows[y][x] = value;
 	is_field_line_dirty[y] = true;
 }
 
@@ -488,7 +487,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
 			last_score_printed = 0xffff;
-			memfill(visible->field.cells, 0, sizeof(visible->field.cells));
+			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
 			spawn_piece(visible);
 			break;
 		}
