@@ -512,8 +512,8 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
 			select_next_piece(visible);
 			spawn_piece(visible);
-			break;
 		}
+		break;
 	case KL_SCREEN_GAME:
 	{
 		const kl_timespan delta = 1;
