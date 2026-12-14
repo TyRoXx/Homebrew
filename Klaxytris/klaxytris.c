@@ -102,7 +102,7 @@ kl_shape next_piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
 
-uint8_t update_list[60];
+uint8_t update_list[100];
 uint8_t update_list_used = 0;
 
 static const kl_shape square_shape = {
