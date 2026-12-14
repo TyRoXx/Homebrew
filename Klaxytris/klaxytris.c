@@ -75,7 +75,7 @@ typedef struct
 	uint8_t level;
 } kl_visible_state;
 
-typedef uint8_t kl_timespan;
+typedef uint16_t kl_timespan;
 
 typedef enum
 {
@@ -103,6 +103,7 @@ kl_shape_type last_next_piece_on_screen = 0xff;
 kl_shape next_piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
+uint32_t rng_state;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
@@ -268,6 +269,18 @@ void save_high_score(uint16_t high_score)
 	saved_high_score = high_score;
 }
 
+void seed_rng_from_frame_counter(void)
+{
+	rng_state = frame_counter;
+}
+
+uint8_t get_random_u8(uint8_t max)
+{
+	// AI generated RNG
+	rng_state = rng_state * 1664525 + 1013904223;
+	return (uint8_t)(rng_state % (max + 1));
+}
+
 bool is_update_list_full(void)
 {
 	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
@@ -381,7 +394,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 
 void select_next_piece(kl_visible_state *visible)
 {
-	game_state.next_piece = rand() % 11;
+	visible->next_piece = get_random_u8(10);
 }
 
 void create_shape(kl_shape *shape, kl_shape_type type)
@@ -562,6 +575,11 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 	case KL_SCREEN_GAME_OVER:
 		if ((pad & PAD_START) || (pad & PAD_A))
 		{
+			if (!has_seeded_rng)
+			{
+				seed_rng_from_frame_counter();
+				has_seeded_rng = true;
+			}
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
 			visible->level = 1;
@@ -662,7 +680,10 @@ void handle_input(void)
 
 void flush_vram_update_list(void)
 {
-	set_vram_update(update_list);
+	if (update_list_used > 0)
+	{
+		set_vram_update(update_list);
+	}
 	ppu_wait_nmi();
 	set_vram_update(NULL);
 	update_list[0] = NT_UPD_EOF;
@@ -923,11 +944,6 @@ void main(void)
 			print_game_screen();
 			break;
 		case KL_SCREEN_GAME:
-			if (!has_seeded_rng)
-			{
-				srand(frame_counter);
-				has_seeded_rng = true;
-			}
 			print_game_screen();
 			break;
 		}
