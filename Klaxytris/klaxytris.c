@@ -85,7 +85,7 @@ kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
 
-uint8_t update_list[30];
+uint8_t update_list[60];
 uint8_t update_list_used = 0;
 
 static const kl_shape square_shape = {
@@ -588,18 +588,23 @@ void handle_input(void)
 	update_logic(&game_state, pad | pad_new);
 }
 
-void wait_for_vram_update(const uint8_t *update_list)
+void flush_vram_update_list(void)
 {
-	if (!is_update_list_full())
-	{
-		return;
-	}
 	set_vram_update(update_list);
 	ppu_wait_nmi();
 	set_vram_update(NULL);
 	update_list_used = 0;
 	++frame_counter;
 	handle_input();
+}
+
+void wait_for_vram_update(void)
+{
+	if (!is_update_list_full())
+	{
+		return;
+	}
+	flush_vram_update_list();
 }
 
 void print_score(uint16_t score)
@@ -619,7 +624,7 @@ void print_score(uint16_t score)
 	payload[5] = ':';
 	memfill(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], score);
-	wait_for_vram_update(update_list);
+	wait_for_vram_update();
 }
 
 void print_field_border_horizontally(uint8_t y)
@@ -630,7 +635,7 @@ void print_field_border_horizontally(uint8_t y)
 	{
 		payload[i] = '-';
 	}
-	wait_for_vram_update(update_list);
+	wait_for_vram_update();
 }
 
 void print_field_border_vertically(uint8_t x)
@@ -652,7 +657,7 @@ void print_field_border_vertically(uint8_t x)
 		{
 			payload[k] = '|';
 		}
-		wait_for_vram_update(update_list);
+		wait_for_vram_update();
 	}
 }
 
@@ -672,7 +677,7 @@ void print_message(const char *message, uint8_t length)
 {
 	uint8_t *const payload = write_vram_update_header_horizontally(length, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
 	memcpy(payload, message, length);
-	wait_for_vram_update(update_list);
+	wait_for_vram_update();
 }
 
 void print_start_screen(void)
@@ -729,7 +734,7 @@ void print_field(kl_visible_state *visible)
 			}
 			payload[i] = has_block ? KL_BLOCK_CHAR : ' ';
 		}
-		wait_for_vram_update(update_list);
+		wait_for_vram_update();
 	}
 	last_field_on_screen = field_including_falling_piece;
 }
@@ -778,5 +783,6 @@ void main(void)
 			print_game_screen();
 			break;
 		}
+		flush_vram_update_list();
 	}
 }
