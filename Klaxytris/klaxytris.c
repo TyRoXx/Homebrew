@@ -625,12 +625,14 @@ void print_field_border_vertically(uint8_t x)
 	uint8_t i, k;
 	uint8_t *payload;
 	uint8_t payload_size;
+	// For an unknown reason, payload size 13 doesn't work correctly. It rendered an extra character in a nonsensical position.
+	const uint8_t payload_size_limit = 10;
 	for (i = 0; i < KL_FIELD_HEIGHT; i += payload_size)
 	{
 		payload_size = (KL_FIELD_HEIGHT - i);
-		if (payload_size > 5)
+		if (payload_size > payload_size_limit)
 		{
-			payload_size = 5;
+			payload_size = payload_size_limit;
 		}
 		payload = write_vram_update_header_vertically(payload_size, x, KL_FIELD_SCREEN_POSITION_Y + i + 1);
 		for (k = 0; k < payload_size; ++k)
