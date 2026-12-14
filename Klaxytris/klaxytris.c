@@ -26,6 +26,8 @@
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
+#define KL_MESSAGE_POSITION_X 11
+#define KL_MESSAGE_POSITION_Y 2
 
 typedef bool kl_field_cell;
 typedef struct
@@ -650,51 +652,26 @@ void print_field_borders(void)
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH);
 }
 
+void print_message(const char *message, uint8_t length)
+{
+	uint8_t *const payload = write_vram_update_header_horizontally(length, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
+	memcpy(payload, message, length);
+	wait_for_vram_update(update_list);
+}
+
 void print_start_screen(void)
 {
-	uint8_t *const payload = write_vram_update_header_horizontally(11, 10, 13);
-	payload[0] = 'P';
-	payload[1] = 'r';
-	payload[2] = 'e';
-	payload[3] = 's';
-	payload[4] = 's';
-	payload[5] = ' ';
-	payload[6] = 'S';
-	payload[7] = 't';
-	payload[8] = 'a';
-	payload[9] = 'r';
-	payload[10] = 't';
-	wait_for_vram_update(update_list);
+	print_message("Press Start", 11);
 }
 
 void print_game_over(void)
 {
-	uint8_t *const payload = write_vram_update_header_horizontally(9, 11, 2);
-	payload[0] = 'G';
-	payload[1] = 'a';
-	payload[2] = 'm';
-	payload[3] = 'e';
-	payload[4] = ' ';
-	payload[5] = 'O';
-	payload[6] = 'v';
-	payload[7] = 'e';
-	payload[8] = 'r';
-	wait_for_vram_update(update_list);
+	print_message("Game Over", 9);
 }
 
-void erase_game_over(void)
+void erase_message(void)
 {
-	uint8_t *const payload = write_vram_update_header_horizontally(9, 11, 2);
-	payload[0] = ' ';
-	payload[1] = ' ';
-	payload[2] = ' ';
-	payload[3] = ' ';
-	payload[4] = ' ';
-	payload[5] = ' ';
-	payload[6] = ' ';
-	payload[7] = ' ';
-	payload[8] = ' ';
-	wait_for_vram_update(update_list);
+	print_message("           ", 11);
 }
 
 void update_field_including_falling_piece(kl_visible_state *visible)
@@ -766,7 +743,7 @@ void main(void)
 				set_rand(frame_counter);
 				has_seeded_rng = true;
 			}
-			erase_game_over();
+			erase_message();
 			print_score(game_state_snapshot_for_printing.score);
 			print_field(&game_state_snapshot_for_printing);
 			print_field_borders();
