@@ -261,7 +261,7 @@ detectNTSC:
 .segment "RODATA"
 
 music_data:
-;	.include "music.s"
+	.include "MUSIC/TestMusic3.s"
 
 
 

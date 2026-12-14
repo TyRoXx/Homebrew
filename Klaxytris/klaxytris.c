@@ -936,6 +936,7 @@ void print_game_screen(void)
 
 void main(void)
 {
+	music_play(0);
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
