@@ -83,6 +83,7 @@ bool has_seeded_rng = false;
 uint16_t last_score_printed = 0;
 kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
+bool has_printed_field_borders = false;
 
 uint8_t update_list[] = {
 	// VRAM update header will be written here by write_vram_update_header()
@@ -647,6 +648,11 @@ void print_field_border_vertically(uint8_t x)
 
 void print_field_borders(void)
 {
+	if (has_printed_field_borders)
+	{
+		return;
+	}
+	has_printed_field_borders = true;
 	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH);
