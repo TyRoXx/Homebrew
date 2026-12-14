@@ -59,12 +59,15 @@ typedef enum
 	KL_SCREEN_GAME_OVER
 } kl_screen;
 
+typedef uint8_t kl_shape_type;
+
 typedef struct
 {
 	kl_screen current_screen;
 	kl_falling_piece falling_piece;
 	kl_field field;
 	uint16_t score;
+	kl_shape_type next_piece;
 } kl_visible_state;
 
 typedef uint8_t kl_timespan;
@@ -333,10 +336,14 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 	return false;
 }
 
-void pop_next_shape(kl_shape *shape)
+void select_next_piece(kl_visible_state *visible)
 {
-	const uint8_t random = rand8();
-	switch (random % 11)
+	game_state.next_piece = rand8() % 11;
+}
+
+void create_shape(kl_shape *shape, kl_shape_type type)
+{
+	switch (type)
 	{
 	case 0:
 		normalize_shape(&square_shape, shape);
@@ -371,6 +378,9 @@ void pop_next_shape(kl_shape *shape)
 	case 10:
 		normalize_shape(&big_t_shape, shape);
 		break;
+	default:
+		// unreachable
+		break;
 	}
 }
 
@@ -381,7 +391,8 @@ void spawn_piece(kl_visible_state *visible)
 	kl_falling_piece new_piece;
 	new_piece.x = x;
 	new_piece.y = y;
-	pop_next_shape(&new_piece.shape);
+	create_shape(&new_piece.shape, game_state.next_piece);
+	select_next_piece(visible);
 	if (has_collision(&game_state.field, &new_piece))
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
@@ -499,6 +510,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			visible->score = 0;
 			last_score_printed = 0xffff;
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
+			select_next_piece(visible);
 			spawn_piece(visible);
 			break;
 		}
