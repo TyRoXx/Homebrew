@@ -11,7 +11,7 @@
 #define WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
-#define KL_BLOCK_CHAR '#'
+#define KL_BLOCK_CHAR 0x80
 #define KL_FIELD_WIDTH 10
 #define KL_FIELD_HEIGHT 23
 #define KL_FIELD_SCREEN_POSITION_X 10

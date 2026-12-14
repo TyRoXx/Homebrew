@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE settings SYSTEM "settings.dtd">
+<settings>
+  <property key="locale" value="en_US"/>
+  <property key="viewStatusBar" value="true"/>
+  <property key="viewToolBar" value="true"/>
+  <property key="darkMode" value="true"/>
+  <property key="maxRecentFiles" value="10"/>
+  <property key="recentFile" value="/home/silicon/dev/NESHomebrew/Klaxytris/Alpha.chr"/>
+  <property key="lastPath" value="/home/silicon/dev/NESHomebrew/Klaxytris"/>
+</settings>
