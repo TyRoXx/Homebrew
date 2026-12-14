@@ -386,7 +386,7 @@ void pop_next_shape(kl_shape *shape)
 
 void spawn_piece(kl_visible_state *visible)
 {
-	const uint8_t x = KL_FIELD_WIDTH / 2;
+	const uint8_t x = (KL_FIELD_WIDTH / 2) - 1;
 	const uint8_t y = 0;
 	kl_falling_piece new_piece;
 	new_piece.x = x;
