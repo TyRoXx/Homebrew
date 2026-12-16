@@ -45,9 +45,15 @@ namespace
     constexpr int HighlightShade = 2;
     constexpr int ShadesPerBlock = 3;
 
+    enum class RotateDirection
+    {
+        Clockwise,
+        CounterClockwise
+    };
+
     using Shape = std::array<std::array<char, ShapeSize>, ShapeSize>;
 
-    Shape rotateShape(const Shape &shape)
+    Shape rotateShape(const Shape &shape, const RotateDirection direction)
     {
         int actualWidth = 0;
         int actualHeight = 0;
@@ -69,7 +75,14 @@ namespace
         {
             for (int x = 0; x < rotationSize; ++x)
             {
-                result[y][x] = shape[rotationSize - x - 1][y];
+                if (direction == RotateDirection::Clockwise)
+                {
+                    result[y][x] = shape[rotationSize - x - 1][y];
+                }
+                else
+                {
+                    result[y][x] = shape[x][rotationSize - y - 1];
+                }
             }
         }
         return result;
@@ -274,9 +287,9 @@ namespace
             return false;
         }
 
-        bool rotate()
+        bool rotate(const RotateDirection direction)
         {
-            const Shape rotated = rotateShape(piece.cells);
+            const Shape rotated = rotateShape(piece.cells, direction);
             // AI generated wall kick data
             static const std::array<std::array<int, 2>, 9> kicks = {{{0, 0}, {-1, 0}, {1, 0}, {-2, 0}, {2, 0}, {0, -1}, {-1, -1}, {1, -1}, {0, -2}}};
 
@@ -500,11 +513,11 @@ int main()
             }
             if (pressed & KEY_A)
             {
-                changed |= game.rotate();
+                changed |= game.rotate(RotateDirection::Clockwise);
             }
             if (pressed & KEY_B)
             {
-                changed |= game.drop();
+                changed |= game.rotate(RotateDirection::CounterClockwise);
             }
             changed |= game.tick();
         }
