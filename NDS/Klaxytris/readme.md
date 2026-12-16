@@ -38,10 +38,6 @@ are shown on the bottom screen.
 
 # Emulator
 
-```
-sudo flatpak install org.desmume.DeSmuME
-```
-
 Start the emulator:
 
 ```
