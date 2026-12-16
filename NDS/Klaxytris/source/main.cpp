@@ -133,7 +133,7 @@ namespace
 
         void draw() const
         {
-            iprintf("\x1b[H");
+            consoleClear();
             iprintf("KLAXYTRIS S:%d L:%d\n", score, lines);
             if (gameOver)
             {
@@ -159,7 +159,7 @@ namespace
                 }
                 iprintf("|\n");
             }
-            iprintf(" +----------+\n");
+            iprintf(" +----------+");
         }
 
     private:
