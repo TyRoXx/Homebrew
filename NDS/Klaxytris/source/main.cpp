@@ -287,6 +287,7 @@ int main()
 {
     std::srand(static_cast<unsigned int>(std::time(nullptr)));
     consoleDemoInit();
+    lcdMainOnBottom();
     keysSetRepeat(18, 5);
 
     Game game;
