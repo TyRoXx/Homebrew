@@ -13,8 +13,28 @@ sudo dkp-pacman -S nds-dev
 
 Instructions were taken from https://devkitpro.org/wiki/devkitPro_pacman on 2026-12-16.
 
+# Build
+
+From this directory, build the Nintendo DS ROM with:
+
+```
+make
+```
+
+This creates `Klaxytris.nds`. To remove generated files, run `make clean`.
+
+# Controls
+
+- D-pad left/right: move the falling piece
+- D-pad down: move the piece down
+- A: rotate
+- B: hard drop
+- START: restart after game over
+
 # Emulator
 
 ```
 sudo apt install desmume
 ```
+
+Run the game with `desmume Klaxytris.nds`.
