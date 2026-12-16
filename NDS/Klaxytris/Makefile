@@ -1,7 +1,11 @@
 .SUFFIXES:
 
+ifeq ($(strip $(DEVKITPRO)),)
+DEVKITPRO := /opt/devkitpro
+endif
+
 ifeq ($(strip $(DEVKITARM)),)
-$(error "Please set DEVKITARM in your environment. export DEVKITARM=<path to>devkitARM")
+DEVKITARM := $(DEVKITPRO)/devkitARM
 endif
 
 include $(DEVKITARM)/ds_rules
