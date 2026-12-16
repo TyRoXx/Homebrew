@@ -7,12 +7,12 @@
 namespace
 {
     constexpr int BoardWidth = 10;
-    constexpr int BoardHeight = 24;
+    constexpr int BoardHeight = 26;
     constexpr int InvisibleRows = 4;
     constexpr int ShapeSize = 4;
     constexpr int ShapeCount = 7;
     constexpr int BoardTileX = 11;
-    constexpr int BoardTileY = 2;
+    constexpr int BoardTileY = 1;
     constexpr int TileSize = 8;
     constexpr int MapWidth = 32;
     constexpr int MapHeight = 32;
