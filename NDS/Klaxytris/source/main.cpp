@@ -234,7 +234,7 @@ namespace
             }
             else
             {
-                iprintf("D-pad: move/down\nA: rotate   B: hard drop\n");
+                iprintf("D-pad: move/down\nA: rotate   B: rotate CCW\n");
             }
         }
 
