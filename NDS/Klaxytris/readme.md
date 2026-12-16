@@ -45,7 +45,5 @@ sudo flatpak install org.desmume.DeSmuME
 Start the emulator:
 
 ```
-flatpak run --cwd=`pwd` --filesystem=`pwd`:ro org.desmume.DeSmuME `pwd`/Klaxytris.nds
+./run_emulator.sh
 ```
-
-It crashes most of the time, but keep retrying.
