@@ -231,11 +231,6 @@ namespace
     public:
         Game()
         {
-            reset();
-        }
-
-        void reset()
-        {
             for (auto &row : board)
             {
                 row.fill(EmptyCell);
@@ -462,7 +457,7 @@ int main()
         {
             if (pressed & KEY_START)
             {
-                game.reset();
+                game = Game();
                 changed = true;
             }
         }
