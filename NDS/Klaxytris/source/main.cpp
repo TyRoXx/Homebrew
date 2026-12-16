@@ -363,15 +363,22 @@ namespace
         {
             const int type = std::rand() % ShapeCount;
             piece.type = type;
+            int shapeWidth = 0;
+            int shapeHeight = 0;
             for (int y = 0; y < ShapeSize; ++y)
             {
                 for (int x = 0; x < ShapeSize; ++x)
                 {
                     piece.cells[y][x] = Shapes[type][y][x];
+                    if (piece.cells[y][x] == '#')
+                    {
+                        shapeWidth = std::max(shapeWidth, x + 1);
+                        shapeHeight = std::max(shapeHeight, y + 1);
+                    }
                 }
             }
-            piece.x = 3;
-            piece.y = 0;
+            piece.x = (BoardWidth - shapeWidth) / 2;
+            piece.y = InvisibleRows - shapeHeight;
             if (!fits(piece.x, piece.y, piece.cells))
             {
                 gameOver = true;
