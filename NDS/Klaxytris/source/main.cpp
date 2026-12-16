@@ -230,16 +230,8 @@ namespace
     {
     public:
         Game()
+            : board{}, piece{}, score(0), lines(0), gravityFrames(0), gameOver(false)
         {
-            for (auto &row : board)
-            {
-                row.fill(EmptyCell);
-            }
-
-            score = 0;
-            lines = 0;
-            gameOver = false;
-            gravityFrames = 0;
             spawnPiece();
         }
 
