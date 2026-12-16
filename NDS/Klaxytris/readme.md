@@ -34,7 +34,13 @@ This creates `Klaxytris.nds`. To remove generated files, run `make clean`.
 # Emulator
 
 ```
-sudo apt install desmume
+sudo flatpak install org.desmume.DeSmuME
 ```
 
-Run the game with `desmume Klaxytris.nds`.
+Start the emulator:
+
+```
+flatpak run org.desmume.DeSmuME
+```
+
+Then select the ROM.
