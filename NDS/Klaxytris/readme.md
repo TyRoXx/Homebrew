@@ -22,6 +22,8 @@ make
 ```
 
 This creates `Klaxytris.nds`. To remove generated files, run `make clean`.
+The build enables extra and pedantic warnings and treats warnings as errors.
+devkitPro headers are treated as system headers.
 
 # Controls
 
