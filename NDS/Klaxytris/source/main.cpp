@@ -12,7 +12,36 @@ namespace
     constexpr int BoardTileX = 11;
     constexpr int BoardTileY = 2;
     constexpr int TileSize = 8;
+    constexpr int MapWidth = 32;
+    constexpr int MapHeight = 32;
+    constexpr int BackgroundLayer = 0;
+    constexpr int BackgroundMapBase = 31;
+    constexpr int BackgroundTileBase = 0;
+    constexpr int PixelsPerWord = sizeof(u16) / sizeof(u8);
+    constexpr int BitsPerPixel = 8;
+    constexpr int WordsPerTileRow = TileSize / PixelsPerWord;
+    constexpr int WordsPerTile = TileSize * WordsPerTileRow;
+    constexpr int BlocksPerPiece = 4;
+    constexpr int SpritePriority = 0;
+    constexpr int SpritePalette = 0;
+    constexpr int NoAffineTransform = -1;
+
+    constexpr u8 EmptyCell = 0;
+    constexpr int FirstBlockCell = 1;
+    constexpr int BackgroundTile = 0;
+    constexpr int EmptyTile = 1;
+    constexpr int BorderTile = 2;
     constexpr int BlockTile = 3;
+    constexpr int BackdropColor = 0;
+    constexpr int GridLineColor = 1;
+    constexpr int GridFillColor = 2;
+    constexpr int BorderFillColor = 3;
+    constexpr int BorderHighlightColor = 4;
+    constexpr int BlockColorBase = 5;
+    constexpr int ShadowShade = 0;
+    constexpr int FillShade = 1;
+    constexpr int HighlightShade = 2;
+    constexpr int ShadesPerBlock = 3;
 
     const char Shapes[ShapeCount][ShapeSize][ShapeSize + 1] = {
         {"....", "####", "....", "...."},
@@ -43,17 +72,18 @@ namespace
             lcdMainOnTop();
             consoleDemoInit();
 
-            const int background = bgInit(0, BgType_Text8bpp, BgSize_T_256x256, 31, 0);
+            const int background = bgInit(BackgroundLayer, BgType_Text8bpp, BgSize_T_256x256,
+                                          BackgroundMapBase, BackgroundTileBase);
             map = bgGetMapPtr(background);
             u16 *tiles = bgGetGfxPtr(background);
             oamInit(&oamMain, SpriteMapping_1D_32, false);
 
-            BG_PALETTE[0] = RGB15(3, 4, 8);
-            BG_PALETTE[1] = RGB15(4, 5, 9);
-            BG_PALETTE[2] = RGB15(7, 8, 13);
-            BG_PALETTE[3] = RGB15(11, 14, 20);
-            BG_PALETTE[4] = RGB15(18, 21, 27);
-            const u16 colors[ShapeCount][3] = {
+            BG_PALETTE[BackdropColor] = RGB15(3, 4, 8);
+            BG_PALETTE[GridLineColor] = RGB15(4, 5, 9);
+            BG_PALETTE[GridFillColor] = RGB15(7, 8, 13);
+            BG_PALETTE[BorderFillColor] = RGB15(11, 14, 20);
+            BG_PALETTE[BorderHighlightColor] = RGB15(18, 21, 27);
+            const u16 colors[ShapeCount][ShadesPerBlock] = {
                 {RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)},
                 {RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)},
                 {RGB15(17, 7, 0), RGB15(31, 16, 0), RGB15(31, 25, 14)},
@@ -64,12 +94,12 @@ namespace
             };
             for (int type = 0; type < ShapeCount; ++type)
             {
-                for (int shade = 0; shade < 3; ++shade)
+                for (int shade = 0; shade < ShadesPerBlock; ++shade)
                 {
-                    BG_PALETTE[5 + type * 3 + shade] = colors[type][shade];
+                    BG_PALETTE[BlockColorBase + type * ShadesPerBlock + shade] = colors[type][shade];
                 }
             }
-            for (int i = 0; i < 5 + ShapeCount * 3; ++i)
+            for (int i = 0; i < BlockColorBase + ShapeCount * ShadesPerBlock; ++i)
             {
                 SPRITE_PALETTE[i] = BG_PALETTE[i];
             }
@@ -78,29 +108,30 @@ namespace
             {
                 for (int y = 0; y < TileSize; ++y)
                 {
-                    for (int x = 0; x < TileSize; x += 2)
+                    for (int x = 0; x < TileSize; x += PixelsPerWord)
                     {
                         const u8 left = tilePixel(tile, x, y);
                         const u8 right = tilePixel(tile, x + 1, y);
-                        const u16 pixels = left | (right << 8);
-                        tiles[tile * 32 + y * 4 + x / 2] = pixels;
+                        const u16 pixels = left | (right << BitsPerPixel);
+                        tiles[tile * WordsPerTile + y * WordsPerTileRow + x / PixelsPerWord] = pixels;
                         if (tile >= BlockTile)
                         {
-                            SPRITE_GFX[(tile - BlockTile) * 32 + y * 4 + x / 2] = pixels;
+                            SPRITE_GFX[(tile - BlockTile) * WordsPerTile +
+                                       y * WordsPerTileRow + x / PixelsPerWord] = pixels;
                         }
                     }
                 }
             }
 
-            for (int i = 0; i < 32 * 32; ++i)
+            for (int i = 0; i < MapWidth * MapHeight; ++i)
             {
-                map[i] = 0;
+                map[i] = BackgroundTile;
             }
             for (int y = -1; y <= BoardHeight; ++y)
             {
                 for (int x = -1; x <= BoardWidth; ++x)
                 {
-                    map[(BoardTileY + y) * 32 + BoardTileX + x] = 2;
+                    map[(BoardTileY + y) * MapWidth + BoardTileX + x] = BorderTile;
                 }
             }
         }
@@ -113,8 +144,8 @@ namespace
                 for (int x = 0; x < BoardWidth; ++x)
                 {
                     const u8 cell = board[y][x];
-                    map[(BoardTileY + y) * 32 + BoardTileX + x] =
-                        cell ? BlockTile + cell - 1 : 1;
+                    map[(BoardTileY + y) * MapWidth + BoardTileX + x] =
+                        cell != EmptyCell ? BlockTile + cell - FirstBlockCell : EmptyTile;
                 }
             }
 
@@ -130,14 +161,15 @@ namespace
                             oamSet(&oamMain, sprite++,
                                    (BoardTileX + piece.x + x) * TileSize,
                                    (BoardTileY + piece.y + y) * TileSize,
-                                   0, 0, SpriteSize_8x8, SpriteColorFormat_256Color,
-                                   SPRITE_GFX + piece.type * 32, -1,
+                                   SpritePriority, SpritePalette, SpriteSize_8x8,
+                                   SpriteColorFormat_256Color,
+                                   SPRITE_GFX + piece.type * WordsPerTile, NoAffineTransform,
                                    false, false, false, false, false);
                         }
                     }
                 }
             }
-            while (sprite < 4)
+            while (sprite < BlocksPerPiece)
             {
                 oamSetHidden(&oamMain, sprite++, true);
             }
@@ -160,28 +192,28 @@ namespace
 
         static u8 tilePixel(int tile, int x, int y)
         {
-            if (tile == 0)
+            if (tile == BackgroundTile)
             {
-                return 0;
+                return BackdropColor;
             }
-            if (tile == 1)
+            if (tile == EmptyTile)
             {
-                return x == 0 || y == 0 ? 1 : 2;
+                return x == 0 || y == 0 ? GridLineColor : GridFillColor;
             }
-            if (tile == 2)
+            if (tile == BorderTile)
             {
-                return x == 0 || y == 0 ? 4 : 3;
+                return x == 0 || y == 0 ? BorderHighlightColor : BorderFillColor;
             }
-            const int base = 5 + (tile - BlockTile) * 3;
+            const int base = BlockColorBase + (tile - BlockTile) * ShadesPerBlock;
             if (x == 0 || y == 0)
             {
-                return base + 2;
+                return base + HighlightShade;
             }
             if (x == TileSize - 1 || y == TileSize - 1)
             {
-                return base;
+                return base + ShadowShade;
             }
-            return base + 1;
+            return base + FillShade;
         }
     };
 
@@ -199,7 +231,7 @@ namespace
             {
                 for (int x = 0; x < BoardWidth; ++x)
                 {
-                    board[y][x] = 0;
+                    board[y][x] = EmptyCell;
                 }
             }
 
@@ -354,7 +386,7 @@ namespace
                 {
                     if (piece.cells[y][x] == '#')
                     {
-                        board[piece.y + y][piece.x + x] = piece.type + 1;
+                        board[piece.y + y][piece.x + x] = piece.type + FirstBlockCell;
                     }
                 }
             }
@@ -393,7 +425,7 @@ namespace
                 }
                 for (int x = 0; x < BoardWidth; ++x)
                 {
-                    board[0][x] = 0;
+                    board[0][x] = EmptyCell;
                 }
                 ++y;
             }
