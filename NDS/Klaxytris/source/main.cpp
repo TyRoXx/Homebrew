@@ -277,10 +277,20 @@ namespace
         bool rotate()
         {
             const Shape rotated = rotateShape(piece.cells);
-            if (fits(piece.x, piece.y, rotated))
+            // AI generated wall kick data
+            static const std::array<std::array<int, 2>, 9> kicks = {{{0, 0}, {-1, 0}, {1, 0}, {-2, 0}, {2, 0}, {0, -1}, {-1, -1}, {1, -1}, {0, -2}}};
+
+            for (const auto &kick : kicks)
             {
-                piece.cells = rotated;
-                return true;
+                const int x = piece.x + kick[0];
+                const int y = piece.y + kick[1];
+                if (fits(x, y, rotated))
+                {
+                    piece.x = x;
+                    piece.y = y;
+                    piece.cells = rotated;
+                    return true;
+                }
             }
             return false;
         }
