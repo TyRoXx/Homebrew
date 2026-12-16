@@ -51,15 +51,17 @@ namespace
             spawnPiece();
         }
 
-        void move(int dx)
+        bool move(int dx)
         {
             if (fits(piece.x + dx, piece.y, piece.cells))
             {
                 piece.x += dx;
+                return true;
             }
+            return false;
         }
 
-        void rotate()
+        bool rotate()
         {
             char rotated[ShapeSize][ShapeSize];
             for (int y = 0; y < ShapeSize; ++y)
@@ -79,23 +81,26 @@ namespace
                         piece.cells[y][x] = rotated[y][x];
                     }
                 }
+                return true;
             }
+            return false;
         }
 
-        void drop()
+        bool drop()
         {
             while (fits(piece.x, piece.y + 1, piece.cells))
             {
                 ++piece.y;
             }
             lockPiece();
+            return true;
         }
 
-        void tick()
+        bool tick()
         {
             if (gameOver)
             {
-                return;
+                return false;
             }
 
             ++gravityFrames;
@@ -103,11 +108,12 @@ namespace
             if (gravityFrames >= interval)
             {
                 gravityFrames = 0;
-                stepDown();
+                return stepDown();
             }
+            return false;
         }
 
-        void stepDown()
+        bool stepDown()
         {
             if (fits(piece.x, piece.y + 1, piece.cells))
             {
@@ -117,6 +123,7 @@ namespace
             {
                 lockPiece();
             }
+            return true;
         }
 
         bool isGameOver() const
@@ -283,6 +290,7 @@ int main()
     keysSetRepeat(18, 5);
 
     Game game;
+    game.draw();
     while (pmMainLoop())
     {
         swiWaitForVBlank();
@@ -290,39 +298,44 @@ int main()
 
         const int pressed = keysDown();
         const int repeated = keysDownRepeat();
+        bool changed = false;
         if (game.isGameOver())
         {
             if (pressed & KEY_START)
             {
                 game.reset();
+                changed = true;
             }
         }
         else
         {
             if (repeated & KEY_LEFT)
             {
-                game.move(-1);
+                changed |= game.move(-1);
             }
             if (repeated & KEY_RIGHT)
             {
-                game.move(1);
+                changed |= game.move(1);
             }
             if (repeated & KEY_DOWN)
             {
-                game.stepDown();
+                changed |= game.stepDown();
             }
             if (pressed & KEY_A)
             {
-                game.rotate();
+                changed |= game.rotate();
             }
             if (pressed & KEY_B)
             {
-                game.drop();
+                changed |= game.drop();
             }
-            game.tick();
+            changed |= game.tick();
         }
 
-        game.draw();
+        if (changed)
+        {
+            game.draw();
+        }
     }
 
     return 0;
