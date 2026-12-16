@@ -45,7 +45,7 @@ sudo flatpak install org.desmume.DeSmuME
 Start the emulator:
 
 ```
-flatpak run org.desmume.DeSmuME
+flatpak run --cwd=`pwd` --filesystem=`pwd`:ro org.desmume.DeSmuME `pwd`/Klaxytris.nds
 ```
 
-Then select the ROM.
+It crashes most of the time, but keep retrying.
