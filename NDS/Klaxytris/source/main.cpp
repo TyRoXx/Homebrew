@@ -46,6 +46,20 @@ namespace
     constexpr int ShadesPerBlock = 3;
 
     using Shape = std::array<std::array<char, ShapeSize>, ShapeSize>;
+
+    Shape rotateShape(const Shape &shape)
+    {
+        Shape result{};
+        for (int y = 0; y < ShapeSize; ++y)
+        {
+            for (int x = 0; x < ShapeSize; ++x)
+            {
+                result[y][x] = shape[ShapeSize - x - 1][y];
+            }
+        }
+        return result;
+    }
+
     using Board = std::array<std::array<u8, BoardWidth>, BoardHeight>;
 
     const std::array<std::array<const char *, ShapeSize>, ShapeCount> Shapes = {{
@@ -247,15 +261,7 @@ namespace
 
         bool rotate()
         {
-            Shape rotated;
-            for (int y = 0; y < ShapeSize; ++y)
-            {
-                for (int x = 0; x < ShapeSize; ++x)
-                {
-                    rotated[x][ShapeSize - 1 - y] = piece.cells[y][x];
-                }
-            }
-
+            const Shape rotated = rotateShape(piece.cells);
             if (fits(piece.x, piece.y, rotated))
             {
                 piece.cells = rotated;
