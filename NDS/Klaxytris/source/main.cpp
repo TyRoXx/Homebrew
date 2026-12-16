@@ -49,12 +49,27 @@ namespace
 
     Shape rotateShape(const Shape &shape)
     {
+        int actualWidth = 0;
+        int actualHeight = 0;
         Shape result{};
         for (int y = 0; y < ShapeSize; ++y)
         {
             for (int x = 0; x < ShapeSize; ++x)
             {
-                result[y][x] = shape[ShapeSize - x - 1][y];
+                if (shape[y][x] != '.')
+                {
+                    actualWidth = std::max(actualWidth, x + 1);
+                    actualHeight = std::max(actualHeight, y + 1);
+                }
+                result[y][x] = '.';
+            }
+        }
+        int rotationSize = std::max(actualWidth, actualHeight);
+        for (int y = 0; y < rotationSize; ++y)
+        {
+            for (int x = 0; x < rotationSize; ++x)
+            {
+                result[y][x] = shape[rotationSize - x - 1][y];
             }
         }
         return result;
