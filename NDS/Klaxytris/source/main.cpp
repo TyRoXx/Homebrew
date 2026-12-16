@@ -7,7 +7,8 @@
 namespace
 {
     constexpr int BoardWidth = 10;
-    constexpr int BoardHeight = 20;
+    constexpr int BoardHeight = 24;
+    constexpr int InvisibleRows = 4;
     constexpr int ShapeSize = 4;
     constexpr int ShapeCount = 7;
     constexpr int BoardTileX = 11;
@@ -131,11 +132,11 @@ namespace
             {
                 map[i] = BackgroundTile;
             }
-            for (int y = -1; y <= BoardHeight; ++y)
+            for (int y = -1 + InvisibleRows; y <= BoardHeight; ++y)
             {
                 for (int x = -1; x <= BoardWidth; ++x)
                 {
-                    map[(BoardTileY + y) * MapWidth + BoardTileX + x] = BorderTile;
+                    map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] = BorderTile;
                 }
             }
         }
@@ -143,12 +144,12 @@ namespace
         void draw(const Board &board, const Piece &piece,
                   bool gameOver, int score, int lines)
         {
-            for (int y = 0; y < BoardHeight; ++y)
+            for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
                 for (int x = 0; x < BoardWidth; ++x)
                 {
                     const u8 cell = board[y][x];
-                    map[(BoardTileY + y) * MapWidth + BoardTileX + x] =
+                    map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] =
                         cell != EmptyCell ? BlockTile + cell - FirstBlockCell : EmptyTile;
                 }
             }
@@ -158,13 +159,17 @@ namespace
             {
                 for (int y = 0; y < ShapeSize; ++y)
                 {
+                    if (piece.y + y < InvisibleRows)
+                    {
+                        continue;
+                    }
                     for (int x = 0; x < ShapeSize; ++x)
                     {
                         if (piece.cells[y][x] == '#')
                         {
                             oamSet(&oamMain, sprite++,
                                    (BoardTileX + piece.x + x) * TileSize,
-                                   (BoardTileY + piece.y + y) * TileSize,
+                                   (BoardTileY + piece.y - InvisibleRows + y) * TileSize,
                                    SpritePriority, SpritePalette, SpriteSize_8x8,
                                    SpriteColorFormat_256Color,
                                    SPRITE_GFX + piece.type * WordsPerTile, NoAffineTransform,
