@@ -25,7 +25,8 @@ This creates `Klaxytris.nds`. To remove generated files, run `make clean`.
 
 # Controls
 
-The game is displayed on the top screen.
+The colored playfield is displayed on the top screen. Score, lines, and controls
+are shown on the bottom screen.
 
 - D-pad left/right: move the falling piece
 - D-pad down: move the piece down
