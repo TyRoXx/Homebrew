@@ -1,4 +1,5 @@
 #include <nds.h>
+#include <array>
 #include <cstdlib>
 #include <ctime>
 #include <stdio.h>
@@ -43,19 +44,22 @@ namespace
     constexpr int HighlightShade = 2;
     constexpr int ShadesPerBlock = 3;
 
-    const char Shapes[ShapeCount][ShapeSize][ShapeSize + 1] = {
-        {"....", "####", "....", "...."},
-        {"#...", "###.", "....", "...."},
-        {"..#.", "###.", "....", "...."},
-        {".##.", ".##.", "....", "...."},
-        {".##.", "##..", "....", "...."},
-        {".#..", "###.", "....", "...."},
-        {"##..", ".##.", "....", "...."},
-    };
+    using Shape = std::array<std::array<char, ShapeSize>, ShapeSize>;
+    using Board = std::array<std::array<u8, BoardWidth>, BoardHeight>;
+
+    const std::array<std::array<const char *, ShapeSize>, ShapeCount> Shapes = {{
+        {{"....", "####", "....", "...."}},
+        {{"#...", "###.", "....", "...."}},
+        {{"..#.", "###.", "....", "...."}},
+        {{".##.", ".##.", "....", "...."}},
+        {{".##.", "##..", "....", "...."}},
+        {{".#..", "###.", "....", "...."}},
+        {{"##..", ".##.", "....", "...."}},
+    }};
 
     struct Piece
     {
-        char cells[ShapeSize][ShapeSize];
+        Shape cells;
         int x;
         int y;
         int type;
@@ -83,15 +87,15 @@ namespace
             BG_PALETTE[GridFillColor] = RGB15(7, 8, 13);
             BG_PALETTE[BorderFillColor] = RGB15(11, 14, 20);
             BG_PALETTE[BorderHighlightColor] = RGB15(18, 21, 27);
-            const u16 colors[ShapeCount][ShadesPerBlock] = {
-                {RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)},
-                {RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)},
-                {RGB15(17, 7, 0), RGB15(31, 16, 0), RGB15(31, 25, 14)},
-                {RGB15(16, 13, 0), RGB15(31, 27, 0), RGB15(31, 31, 17)},
-                {RGB15(2, 14, 3), RGB15(4, 27, 7), RGB15(18, 31, 18)},
-                {RGB15(10, 2, 15), RGB15(21, 7, 28), RGB15(29, 19, 31)},
-                {RGB15(16, 2, 2), RGB15(29, 5, 5), RGB15(31, 18, 18)},
-            };
+            const std::array<std::array<u16, ShadesPerBlock>, ShapeCount> colors = {{
+                {{RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)}},
+                {{RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)}},
+                {{RGB15(17, 7, 0), RGB15(31, 16, 0), RGB15(31, 25, 14)}},
+                {{RGB15(16, 13, 0), RGB15(31, 27, 0), RGB15(31, 31, 17)}},
+                {{RGB15(2, 14, 3), RGB15(4, 27, 7), RGB15(18, 31, 18)}},
+                {{RGB15(10, 2, 15), RGB15(21, 7, 28), RGB15(29, 19, 31)}},
+                {{RGB15(16, 2, 2), RGB15(29, 5, 5), RGB15(31, 18, 18)}},
+            }};
             for (int type = 0; type < ShapeCount; ++type)
             {
                 for (int shade = 0; shade < ShadesPerBlock; ++shade)
@@ -136,7 +140,7 @@ namespace
             }
         }
 
-        void draw(const u8 board[BoardHeight][BoardWidth], const Piece &piece,
+        void draw(const Board &board, const Piece &piece,
                   bool gameOver, int score, int lines)
         {
             for (int y = 0; y < BoardHeight; ++y)
@@ -227,12 +231,9 @@ namespace
 
         void reset()
         {
-            for (int y = 0; y < BoardHeight; ++y)
+            for (auto &row : board)
             {
-                for (int x = 0; x < BoardWidth; ++x)
-                {
-                    board[y][x] = EmptyCell;
-                }
+                row.fill(EmptyCell);
             }
 
             score = 0;
@@ -254,7 +255,7 @@ namespace
 
         bool rotate()
         {
-            char rotated[ShapeSize][ShapeSize];
+            Shape rotated;
             for (int y = 0; y < ShapeSize; ++y)
             {
                 for (int x = 0; x < ShapeSize; ++x)
@@ -265,13 +266,7 @@ namespace
 
             if (fits(piece.x, piece.y, rotated))
             {
-                for (int y = 0; y < ShapeSize; ++y)
-                {
-                    for (int x = 0; x < ShapeSize; ++x)
-                    {
-                        piece.cells[y][x] = rotated[y][x];
-                    }
-                }
+                piece.cells = rotated;
                 return true;
             }
             return false;
@@ -328,14 +323,14 @@ namespace
         }
 
     private:
-        u8 board[BoardHeight][BoardWidth];
+        Board board;
         Piece piece;
         int score;
         int lines;
         int gravityFrames;
         bool gameOver;
 
-        bool fits(int x, int y, const char cells[ShapeSize][ShapeSize]) const
+        bool fits(int x, int y, const Shape &cells) const
         {
             for (int py = 0; py < ShapeSize; ++py)
             {
@@ -418,21 +413,15 @@ namespace
                 ++cleared;
                 for (int row = y; row > 0; --row)
                 {
-                    for (int x = 0; x < BoardWidth; ++x)
-                    {
-                        board[row][x] = board[row - 1][x];
-                    }
+                    board[row] = board[row - 1];
                 }
-                for (int x = 0; x < BoardWidth; ++x)
-                {
-                    board[0][x] = EmptyCell;
-                }
+                board[0].fill(EmptyCell);
                 ++y;
             }
 
             if (cleared > 0)
             {
-                static const int points[] = {0, 100, 300, 500, 800};
+                static const std::array<int, BlocksPerPiece + 1> points = {0, 100, 300, 500, 800};
                 score += points[cleared];
                 lines += cleared;
             }
