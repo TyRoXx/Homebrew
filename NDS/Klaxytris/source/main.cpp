@@ -117,7 +117,6 @@ namespace
             vramSetBankA(VRAM_A_MAIN_BG);
             vramSetBankB(VRAM_B_MAIN_SPRITE);
             lcdMainOnTop();
-            consoleDemoInit();
 
             const int background = bgInit(BackgroundLayer, BgType_Text8bpp, BgSize_T_256x256,
                                           BackgroundMapBase, BackgroundTileBase);
@@ -186,6 +185,8 @@ namespace
         void draw(const Board &board, const Piece &piece,
                   bool gameOver, int score, int lines)
         {
+            (void)score;
+            (void)lines;
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
                 for (int x = 0; x < BoardWidth; ++x)
@@ -225,17 +226,6 @@ namespace
                 oamSetHidden(&oamMain, sprite++, true);
             }
             oamUpdate(&oamMain);
-
-            consoleClear();
-            iprintf("KLAXYTRIS\n\nScore: %d\nLines: %d\n\n", score, lines);
-            if (gameOver)
-            {
-                iprintf("Game over - START to play again\n");
-            }
-            else
-            {
-                iprintf("D-pad: move/down\nA: rotate   B: rotate CCW\n");
-            }
         }
 
     private:
