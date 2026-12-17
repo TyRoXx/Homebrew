@@ -604,30 +604,23 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 		for (;;)
 		{
 			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->level);
-			if (pad & PAD_DOWN)
+			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
 			{
 				is_moving_manually = true;
 				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
 				{
-					fall_one_line(visible);
-					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
-				}
-			}
-			else if (pad & PAD_LEFT)
-			{
-				is_moving_manually = true;
-				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
-				{
-					try_move(visible, -1, 0);
-					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
-				}
-			}
-			else if (pad & PAD_RIGHT)
-			{
-				is_moving_manually = true;
-				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
-				{
-					try_move(visible, 1, 0);
+					if (pad & PAD_DOWN)
+					{
+						fall_one_line(visible);
+					}
+					if (pad & PAD_LEFT)
+					{
+						try_move(visible, -1, 0);
+					}
+					if (pad & PAD_RIGHT)
+					{
+						try_move(visible, 1, 0);
+					}
 					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
 				}
 			}
