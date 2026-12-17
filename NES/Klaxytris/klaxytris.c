@@ -438,14 +438,71 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 {
 	kl_shape rotated;
 	kl_falling_piece test_piece;
+	uint8_t kick_index;
+	int8_t kick_dx;
+	int8_t kick_dy;
+	int16_t test_x;
+	int16_t test_y;
+
 	test_piece = visible->falling_piece;
 	rotate_shape(&visible->falling_piece.shape, &rotated, rotate_left);
 	test_piece.shape = rotated;
-	if (has_collision(&visible->field, &test_piece))
+
+	for (kick_index = 0; kick_index < 8; ++kick_index)
 	{
-		return;
+		// AI generated wall kick tests
+		switch (kick_index)
+		{
+		case 0:
+			kick_dx = 0;
+			kick_dy = 0;
+			break;
+		case 1:
+			kick_dx = -1;
+			kick_dy = 0;
+			break;
+		case 2:
+			kick_dx = 1;
+			kick_dy = 0;
+			break;
+		case 3:
+			kick_dx = -2;
+			kick_dy = 0;
+			break;
+		case 4:
+			kick_dx = 2;
+			kick_dy = 0;
+			break;
+		case 5:
+			kick_dx = 0;
+			kick_dy = -1;
+			break;
+		case 6:
+			kick_dx = -1;
+			kick_dy = -1;
+			break;
+		default:
+			kick_dx = 1;
+			kick_dy = -1;
+			break;
+		}
+
+		test_x = (int16_t)visible->falling_piece.x + kick_dx;
+		test_y = (int16_t)visible->falling_piece.y + kick_dy;
+		if (test_x < 0 || test_y < 0 ||
+			test_x >= KL_FIELD_WIDTH || test_y >= KL_FIELD_HEIGHT)
+		{
+			continue;
+		}
+
+		test_piece.x = (uint8_t)test_x;
+		test_piece.y = (uint8_t)test_y;
+		if (!has_collision(&visible->field, &test_piece))
+		{
+			visible->falling_piece = test_piece;
+			return;
+		}
 	}
-	visible->falling_piece.shape = rotated;
 }
 
 void check_completed_lines(kl_field *field, uint16_t *score)
