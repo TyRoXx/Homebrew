@@ -14,9 +14,12 @@
 #define KL_TILE_BLOCK 0x80
 #define KL_TILE_BORDER_VERTICAL_RIGHT 0x81
 #define KL_TILE_BORDER_VERTICAL_LEFT 0x85
-#define KL_TILE_BORDER_HORIZONTAL 0x82
+#define KL_TILE_BORDER_HORIZONTAL_BOTTOM 0x82
 #define KL_TILE_CORNER_BOTTOM_RIGHT 0x83
 #define KL_TILE_CORNER_BOTTOM_LEFT 0x84
+#define KL_TILE_CORNER_TOP_LEFT 0x86
+#define KL_TILE_CORNER_TOP_RIGHT 0x87
+#define KL_TILE_BORDER_HORIZONTAL_TOP 0x88
 #define KL_FIELD_WIDTH 10
 #define KL_FIELD_INVISIBLE_ROWS 4
 #define KL_FIELD_HEIGHT (23 + KL_FIELD_INVISIBLE_ROWS)
@@ -757,16 +760,16 @@ void print_level(uint8_t level)
 	wait_for_vram_update();
 }
 
-void print_field_border_horizontally(uint8_t y)
+void print_field_border_horizontally(uint8_t y, bool is_top)
 {
 	uint8_t i;
 	uint8_t *const payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
-	payload[0] = KL_TILE_CORNER_BOTTOM_LEFT;
+	payload[0] = is_top ? KL_TILE_CORNER_TOP_LEFT : KL_TILE_CORNER_BOTTOM_LEFT;
 	for (i = 1; i < (KL_FIELD_WIDTH + 1); ++i)
 	{
-		payload[i] = KL_TILE_BORDER_HORIZONTAL;
+		payload[i] = is_top ? KL_TILE_BORDER_HORIZONTAL_TOP : KL_TILE_BORDER_HORIZONTAL_BOTTOM;
 	}
-	payload[KL_FIELD_WIDTH + 1] = KL_TILE_CORNER_BOTTOM_RIGHT;
+	payload[KL_FIELD_WIDTH + 1] = is_top ? KL_TILE_CORNER_TOP_RIGHT : KL_TILE_CORNER_BOTTOM_RIGHT;
 	wait_for_vram_update();
 }
 
@@ -800,7 +803,8 @@ void print_field_borders(void)
 		return;
 	}
 	has_printed_field_borders = true;
-	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT - KL_FIELD_INVISIBLE_ROWS + 1);
+	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y, true);
+	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT - KL_FIELD_INVISIBLE_ROWS + 1, false);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1, false);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH, true);
 }
