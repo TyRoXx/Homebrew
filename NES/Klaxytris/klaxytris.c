@@ -18,7 +18,8 @@
 #define KL_TILE_CORNER_BOTTOM_RIGHT 0x83
 #define KL_TILE_CORNER_BOTTOM_LEFT 0x84
 #define KL_FIELD_WIDTH 10
-#define KL_FIELD_HEIGHT 23
+#define KL_FIELD_INVISIBLE_ROWS 4
+#define KL_FIELD_HEIGHT (23 + KL_FIELD_INVISIBLE_ROWS)
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
 #define KL_INITIAL_MANUAL_MOVE_INTERVAL 6
@@ -111,6 +112,7 @@ kl_shape next_piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
 uint32_t rng_state;
+bool has_printed_high_score = false;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
@@ -166,29 +168,36 @@ static const kl_shape z_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
+void get_shape_dimensions(const kl_shape *shape, uint8_t *width, uint8_t *height)
+{
+	uint8_t x, y;
+	*width = 0;
+	*height = 0;
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			if (shape->cells[y * KL_MAX_PIECE_WIDTH + x])
+			{
+				if (x + 1 > *width)
+				{
+					*width = x + 1;
+				}
+				if (y + 1 > *height)
+				{
+					*height = y + 1;
+				}
+			}
+		}
+	}
+}
 void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 {
 	uint8_t x, y;
 	uint8_t actual_width = 0, actual_height = 0;
 	uint8_t relevant_size;
 	memfill(rotated->cells, 0, sizeof(rotated->cells));
-	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
-	{
-		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
-		{
-			if (src->cells[y * KL_MAX_PIECE_WIDTH + x])
-			{
-				if (x + 1 > actual_width)
-				{
-					actual_width = x + 1;
-				}
-				if (y + 1 > actual_height)
-				{
-					actual_height = y + 1;
-				}
-			}
-		}
-	}
+	get_shape_dimensions(src, &actual_width, &actual_height);
 	relevant_size = actual_width > actual_height ? actual_width : actual_height;
 	for (y = 0; y < relevant_size; ++y)
 	{
@@ -389,12 +398,12 @@ void create_shape(kl_shape *shape, kl_shape_type type)
 
 void spawn_piece(kl_visible_state *visible)
 {
-	const uint8_t x = (KL_FIELD_WIDTH / 2) - 1;
-	const uint8_t y = 0;
+	uint8_t width, height;
 	kl_falling_piece new_piece;
-	new_piece.x = x;
-	new_piece.y = y;
 	create_shape(&new_piece.shape, game_state.next_piece);
+	get_shape_dimensions(&new_piece.shape, &width, &height);
+	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2);
+	new_piece.y = KL_FIELD_INVISIBLE_ROWS - height;
 	select_next_piece(visible);
 	if (has_collision(&game_state.field, &new_piece))
 	{
@@ -768,14 +777,14 @@ void print_field_border_vertically(uint8_t x, bool is_right)
 	uint8_t payload_size;
 	// For an unknown reason, payload size 13 doesn't work correctly. It rendered an extra character in a nonsensical position.
 	const uint8_t payload_size_limit = 10;
-	for (i = 0; i < KL_FIELD_HEIGHT; i += payload_size)
+	for (i = KL_FIELD_INVISIBLE_ROWS; i < KL_FIELD_HEIGHT; i += payload_size)
 	{
 		payload_size = (KL_FIELD_HEIGHT - i);
 		if (payload_size > payload_size_limit)
 		{
 			payload_size = payload_size_limit;
 		}
-		payload = write_vram_update_header_vertically(payload_size, x, KL_FIELD_SCREEN_POSITION_Y + i + 1);
+		payload = write_vram_update_header_vertically(payload_size, x, KL_FIELD_SCREEN_POSITION_Y + i - KL_FIELD_INVISIBLE_ROWS + 1);
 		for (k = 0; k < payload_size; ++k)
 		{
 			payload[k] = is_right ? KL_TILE_BORDER_VERTICAL_RIGHT : KL_TILE_BORDER_VERTICAL_LEFT;
@@ -791,7 +800,7 @@ void print_field_borders(void)
 		return;
 	}
 	has_printed_field_borders = true;
-	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT + 1);
+	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT - KL_FIELD_INVISIBLE_ROWS + 1);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1, false);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH, true);
 }
@@ -823,6 +832,11 @@ void print_message(kl_message message)
 void print_high_score(void)
 {
 	uint8_t *payload;
+	if (has_printed_high_score)
+	{
+		return;
+	}
+	has_printed_high_score = true;
 	payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
 	payload[0] = 'H';
 	payload[1] = 'i';
@@ -831,6 +845,19 @@ void print_high_score(void)
 	payload[4] = ':';
 	memfill(&payload[5], ' ', 6);
 	format_u16((char *)&payload[6], load_high_score());
+	wait_for_vram_update();
+}
+
+void erase_high_score(void)
+{
+	uint8_t *payload;
+	if (!has_printed_high_score)
+	{
+		return;
+	}
+	has_printed_high_score = false;
+	payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
+	memcpy(payload, "           ", 11);
 	wait_for_vram_update();
 }
 
@@ -872,14 +899,14 @@ void print_field(kl_visible_state *visible)
 	uint8_t i;
 	int8_t j;
 	update_field_including_falling_piece(visible);
-	for (j = KL_FIELD_HEIGHT - 1; j >= 0; --j)
+	for (j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
 		uint8_t *payload;
 		if (is_row_equal(&field_including_falling_piece.rows[j], &last_field_on_screen.rows[j]))
 		{
 			continue;
 		}
-		payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j + 1);
+		payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
 			bool has_block = false;
@@ -929,6 +956,7 @@ void print_game_screen(void)
 		erase_message();
 		break;
 	}
+	erase_high_score();
 	print_score(game_state_snapshot_for_printing.score);
 	print_level(game_state_snapshot_for_printing.level);
 	print_field(&game_state_snapshot_for_printing);
