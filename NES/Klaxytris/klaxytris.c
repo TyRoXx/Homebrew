@@ -21,7 +21,8 @@
 #define KL_FIELD_HEIGHT 23
 #define KL_FIELD_SCREEN_POSITION_X 10
 #define KL_FIELD_SCREEN_POSITION_Y 4
-#define KL_MANUAL_MOVE_INTERVAL 5
+#define KL_INITIAL_MANUAL_MOVE_INTERVAL 6
+#define KL_FASTER_MANUAL_MOVE_INTERVAL 4
 #define KL_MAX_PIECE_WIDTH 4
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
@@ -94,7 +95,8 @@ kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
 bool is_moving_manually = false;
-kl_timespan next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+kl_timespan next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+uint8_t current_manual_move_duration = 0;
 bool is_rotate_left_button_down = false;
 bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
@@ -606,8 +608,16 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->level);
 			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
 			{
-				is_moving_manually = true;
-				if (next_manual_move_time >= KL_MANUAL_MOVE_INTERVAL)
+				uint8_t manual_move_interval = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+				if (current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3))
+				{
+					manual_move_interval = KL_FASTER_MANUAL_MOVE_INTERVAL;
+				}
+				if (!is_moving_manually)
+				{
+					is_moving_manually = true;
+				}
+				if (next_manual_move_time >= manual_move_interval)
 				{
 					if (pad & PAD_DOWN)
 					{
@@ -621,13 +631,15 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 					{
 						try_move(visible, 1, 0);
 					}
-					next_manual_move_time -= KL_MANUAL_MOVE_INTERVAL;
+					next_manual_move_time -= manual_move_interval;
+					current_manual_move_duration += manual_move_interval;
 				}
 			}
 			else
 			{
 				is_moving_manually = false;
-				next_manual_move_time = KL_MANUAL_MOVE_INTERVAL;
+				next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+				current_manual_move_duration = 0;
 			}
 			if (pad & PAD_A)
 			{
