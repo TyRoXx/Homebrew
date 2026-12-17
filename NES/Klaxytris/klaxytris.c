@@ -129,27 +129,27 @@ static const kl_shape square_shape = {
 	 0, 0, 0, 0}};
 
 static const kl_shape line_shape = {
-	{1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 1, 0, 0, 0}};
+	{0, 0, 0, 0,
+	 1, 1, 1, 1,
+	 0, 0, 0, 0,
+	 0, 0, 0, 0}};
 
 static const kl_shape t_shape = {
-	{1, 1, 1, 0,
-	 0, 1, 0, 0,
+	{0, 1, 0, 0,
+	 1, 1, 1, 0,
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
 static const kl_shape j_shape = {
 	{0, 1, 0, 0,
-	 0, 1, 0, 0,
-	 1, 1, 0, 0,
+	 1, 1, 1, 0,
+	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
 static const kl_shape l_shape = {
-	{1, 0, 0, 0,
-	 1, 0, 0, 0,
-	 1, 1, 0, 0,
+	{0, 0, 1, 0,
+	 1, 1, 1, 0,
+	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
 static const kl_shape s_shape = {
@@ -164,68 +164,44 @@ static const kl_shape z_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
-void normalize_shape(const kl_shape *src, kl_shape *dst)
+void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 {
 	uint8_t x, y;
-	uint8_t min_x = KL_MAX_PIECE_WIDTH;
-	uint8_t min_y = KL_MAX_PIECE_HEIGHT;
-
-	memfill(dst->cells, 0, sizeof(dst->cells));
+	uint8_t actual_width = 0, actual_height = 0;
+	uint8_t relevant_size;
+	memfill(rotated->cells, 0, sizeof(rotated->cells));
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
 			if (src->cells[y * KL_MAX_PIECE_WIDTH + x])
 			{
-				if (x < min_x)
+				if (x + 1 > actual_width)
 				{
-					min_x = x;
+					actual_width = x + 1;
 				}
-				if (y < min_y)
+				if (y + 1 > actual_height)
 				{
-					min_y = y;
+					actual_height = y + 1;
 				}
 			}
 		}
 	}
-
-	if (min_x == KL_MAX_PIECE_WIDTH)
+	relevant_size = actual_width > actual_height ? actual_width : actual_height;
+	for (y = 0; y < relevant_size; ++y)
 	{
-		return;
-	}
-	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
-	{
-		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
-		{
-			if (src->cells[y * KL_MAX_PIECE_WIDTH + x])
-			{
-				dst->cells[(y - min_y) * KL_MAX_PIECE_WIDTH + (x - min_x)] = true;
-			}
-		}
-	}
-}
-
-void rotate_shape(const kl_shape *src, kl_shape *dst, bool rotate_left)
-{
-	uint8_t x, y;
-	kl_shape rotated;
-
-	memfill(rotated.cells, 0, sizeof(rotated.cells));
-	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
-	{
-		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		for (x = 0; x < relevant_size; ++x)
 		{
 			if (rotate_left)
 			{
-				rotated.cells[(KL_MAX_PIECE_WIDTH - 1 - x) * KL_MAX_PIECE_HEIGHT + y] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+				rotated->cells[(actual_width - 1 - x) * KL_MAX_PIECE_HEIGHT + y] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
 			}
 			else
 			{
-				rotated.cells[x * KL_MAX_PIECE_HEIGHT + (KL_MAX_PIECE_HEIGHT - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+				rotated->cells[x * KL_MAX_PIECE_HEIGHT + (actual_height - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
 			}
 		}
 	}
-	normalize_shape(&rotated, dst);
 }
 
 bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
@@ -383,25 +359,25 @@ void create_shape(kl_shape *shape, kl_shape_type type)
 	switch (type)
 	{
 	case 0:
-		normalize_shape(&square_shape, shape);
+		*shape = square_shape;
 		break;
 	case 1:
-		normalize_shape(&line_shape, shape);
+		*shape = line_shape;
 		break;
 	case 2:
-		normalize_shape(&t_shape, shape);
+		*shape = t_shape;
 		break;
 	case 3:
-		normalize_shape(&l_shape, shape);
+		*shape = l_shape;
 		break;
 	case 4:
-		normalize_shape(&j_shape, shape);
+		*shape = j_shape;
 		break;
 	case 5:
-		normalize_shape(&s_shape, shape);
+		*shape = s_shape;
 		break;
 	case 6:
-		normalize_shape(&z_shape, shape);
+		*shape = z_shape;
 		break;
 	default:
 		// unreachable
