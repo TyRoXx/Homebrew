@@ -121,18 +121,18 @@ namespace
             vramSetBankA(VRAM_A_MAIN_BG);
             vramSetBankB(VRAM_B_MAIN_SPRITE);
             lcdMainOnTop();
-            bottomConsole = consoleDemoInit();
+            _bottomConsole = consoleDemoInit();
 
             const int background = bgInit(BackgroundLayer, BgType_Text8bpp, BgSize_T_256x256,
                                           BackgroundMapBase, BackgroundTileBase);
-            map = bgGetMapPtr(background);
+            _map = bgGetMapPtr(background);
             u16 *tiles = bgGetGfxPtr(background);
             oamInit(&oamMain, SpriteMapping_1D_32, false);
 
-            consoleInit(&topConsole, ScoreLayer, BgType_Text4bpp, BgSize_T_256x256,
+            consoleInit(&_topConsole, ScoreLayer, BgType_Text4bpp, BgSize_T_256x256,
                         ScoreMapBase, ScoreTileBase, true, true);
             bgSetPriority(background, 1);
-            bgSetPriority(topConsole.bgId, 0);
+            bgSetPriority(_topConsole.bgId, 0);
 
             BG_PALETTE[BackdropColor] = RGB15(3, 4, 8);
             BG_PALETTE[GridLineColor] = RGB15(4, 5, 9);
@@ -182,13 +182,13 @@ namespace
 
             for (int i = 0; i < MapWidth * MapHeight; ++i)
             {
-                map[i] = BackgroundTile;
+                _map[i] = BackgroundTile;
             }
             for (int y = -1 + InvisibleRows; y <= BoardHeight; ++y)
             {
                 for (int x = -1; x <= BoardWidth; ++x)
                 {
-                    map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] = BorderTile;
+                    _map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] = BorderTile;
                 }
             }
         }
@@ -201,7 +201,7 @@ namespace
                 for (int x = 0; x < BoardWidth; ++x)
                 {
                     const u8 cell = board[y][x];
-                    map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] =
+                    _map[(BoardTileY + y - InvisibleRows) * MapWidth + BoardTileX + x] =
                         cell != EmptyCell ? BlockTile + cell - FirstBlockCell : EmptyTile;
                 }
             }
@@ -236,11 +236,11 @@ namespace
             }
             oamUpdate(&oamMain);
 
-            consoleSelect(&topConsole);
+            consoleSelect(&_topConsole);
             consoleClear();
             iprintf("SCORE\n%d\n", score);
 
-            consoleSelect(bottomConsole);
+            consoleSelect(_bottomConsole);
             consoleClear();
             iprintf("KLAXYTRIS\n\nLines: %d\n\n", lines);
             if (gameOver)
@@ -254,9 +254,9 @@ namespace
         }
 
     private:
-        u16 *map;
-        PrintConsole topConsole;
-        PrintConsole *bottomConsole;
+        u16 *_map;
+        PrintConsole _topConsole;
+        PrintConsole *_bottomConsole;
 
         static u8 tilePixel(int tile, int x, int y)
         {
@@ -289,16 +289,16 @@ namespace
     {
     public:
         Game()
-            : board{}, piece{}, score(0), lines(0), gravityFrames(0), gameOver(false)
+            : _board{}, _piece{}, _score(0), _lines(0), _gravityFrames(0), _gameOver(false)
         {
             spawnPiece();
         }
 
         bool move(int dx)
         {
-            if (fits(piece.x + dx, piece.y, piece.cells))
+            if (fits(_piece.x + dx, _piece.y, _piece.cells))
             {
-                piece.x += dx;
+                _piece.x += dx;
                 return true;
             }
             return false;
@@ -306,19 +306,19 @@ namespace
 
         bool rotate(const RotateDirection direction)
         {
-            const Shape rotated = rotateShape(piece.cells, direction);
+            const Shape rotated = rotateShape(_piece.cells, direction);
             // AI generated wall kick data
             static const std::array<std::array<int, 2>, 9> kicks = {{{0, 0}, {-1, 0}, {1, 0}, {-2, 0}, {2, 0}, {0, -1}, {-1, -1}, {1, -1}, {0, -2}}};
 
             for (const auto &kick : kicks)
             {
-                const int x = piece.x + kick[0];
-                const int y = piece.y + kick[1];
+                const int x = _piece.x + kick[0];
+                const int y = _piece.y + kick[1];
                 if (fits(x, y, rotated))
                 {
-                    piece.x = x;
-                    piece.y = y;
-                    piece.cells = rotated;
+                    _piece.x = x;
+                    _piece.y = y;
+                    _piece.cells = rotated;
                     return true;
                 }
             }
@@ -327,9 +327,9 @@ namespace
 
         bool drop()
         {
-            while (fits(piece.x, piece.y + 1, piece.cells))
+            while (fits(_piece.x, _piece.y + 1, _piece.cells))
             {
-                ++piece.y;
+                ++_piece.y;
             }
             lockPiece();
             return true;
@@ -337,16 +337,16 @@ namespace
 
         bool tick()
         {
-            if (gameOver)
+            if (_gameOver)
             {
                 return false;
             }
 
-            ++gravityFrames;
-            const int interval = lines < 30 ? 30 - lines : 6;
-            if (gravityFrames >= interval)
+            ++_gravityFrames;
+            const int interval = _lines < 30 ? 30 - _lines : 6;
+            if (_gravityFrames >= interval)
             {
-                gravityFrames = 0;
+                _gravityFrames = 0;
                 return stepDown();
             }
             return false;
@@ -354,9 +354,9 @@ namespace
 
         bool stepDown()
         {
-            if (fits(piece.x, piece.y + 1, piece.cells))
+            if (fits(_piece.x, _piece.y + 1, _piece.cells))
             {
-                ++piece.y;
+                ++_piece.y;
             }
             else
             {
@@ -367,21 +367,21 @@ namespace
 
         bool isGameOver() const
         {
-            return gameOver;
+            return _gameOver;
         }
 
         void draw(Renderer &renderer) const
         {
-            renderer.draw(board, piece, gameOver, score, lines);
+            renderer.draw(_board, _piece, _gameOver, _score, _lines);
         }
 
     private:
-        Board board;
-        Piece piece;
-        int score;
-        int lines;
-        int gravityFrames;
-        bool gameOver;
+        Board _board;
+        Piece _piece;
+        int _score;
+        int _lines;
+        int _gravityFrames;
+        bool _gameOver;
 
         bool fits(int x, int y, const Shape &cells) const
         {
@@ -398,7 +398,7 @@ namespace
                     const int boardY = y + py;
                     if (boardX < 0 || boardX >= BoardWidth ||
                         boardY < 0 || boardY >= BoardHeight ||
-                        board[boardY][boardX])
+                        _board[boardY][boardX])
                     {
                         return false;
                     }
@@ -410,26 +410,26 @@ namespace
         void spawnPiece()
         {
             const int type = std::rand() % ShapeCount;
-            piece.type = type;
+            _piece.type = type;
             int shapeWidth = 0;
             int shapeHeight = 0;
             for (int y = 0; y < ShapeSize; ++y)
             {
                 for (int x = 0; x < ShapeSize; ++x)
                 {
-                    piece.cells[y][x] = Shapes[type][y][x];
-                    if (piece.cells[y][x] == '#')
+                    _piece.cells[y][x] = Shapes[type][y][x];
+                    if (_piece.cells[y][x] == '#')
                     {
                         shapeWidth = std::max(shapeWidth, x + 1);
                         shapeHeight = std::max(shapeHeight, y + 1);
                     }
                 }
             }
-            piece.x = (BoardWidth - shapeWidth) / 2;
-            piece.y = InvisibleRows - shapeHeight;
-            if (!fits(piece.x, piece.y, piece.cells))
+            _piece.x = (BoardWidth - shapeWidth) / 2;
+            _piece.y = InvisibleRows - shapeHeight;
+            if (!fits(_piece.x, _piece.y, _piece.cells))
             {
-                gameOver = true;
+                _gameOver = true;
             }
         }
 
@@ -439,9 +439,9 @@ namespace
             {
                 for (int x = 0; x < ShapeSize; ++x)
                 {
-                    if (piece.cells[y][x] == '#')
+                    if (_piece.cells[y][x] == '#')
                     {
-                        board[piece.y + y][piece.x + x] = piece.type + FirstBlockCell;
+                        _board[_piece.y + y][_piece.x + x] = _piece.type + FirstBlockCell;
                     }
                 }
             }
@@ -458,7 +458,7 @@ namespace
                 bool full = true;
                 for (int x = 0; x < BoardWidth; ++x)
                 {
-                    if (!board[y][x])
+                    if (!_board[y][x])
                     {
                         full = false;
                         break;
@@ -473,17 +473,17 @@ namespace
                 ++cleared;
                 for (int row = y; row > 0; --row)
                 {
-                    board[row] = board[row - 1];
+                    _board[row] = _board[row - 1];
                 }
-                board[0].fill(EmptyCell);
+                _board[0].fill(EmptyCell);
                 ++y;
             }
 
             if (cleared > 0)
             {
                 static const std::array<int, BlocksPerPiece + 1> points = {0, 100, 300, 500, 800};
-                score += points[cleared];
-                lines += cleared;
+                _score += points[cleared];
+                _lines += cleared;
             }
         }
     };
