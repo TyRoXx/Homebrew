@@ -17,8 +17,11 @@ namespace
     constexpr int MapWidth = 32;
     constexpr int MapHeight = 32;
     constexpr int BackgroundLayer = 0;
+    constexpr int ScoreLayer = 1;
     constexpr int BackgroundMapBase = 31;
     constexpr int BackgroundTileBase = 0;
+    constexpr int ScoreMapBase = 30;
+    constexpr int ScoreTileBase = 1;
     constexpr int PixelsPerWord = sizeof(u16) / sizeof(u8);
     constexpr int BitsPerPixel = 8;
     constexpr int WordsPerTileRow = TileSize / PixelsPerWord;
@@ -39,7 +42,8 @@ namespace
     constexpr int GridFillColor = 2;
     constexpr int BorderFillColor = 3;
     constexpr int BorderHighlightColor = 4;
-    constexpr int BlockColorBase = 5;
+    constexpr int BlockColorBase = 32;
+    constexpr int ConsoleTextColor = 15;
     constexpr int ShadowShade = 0;
     constexpr int FillShade = 1;
     constexpr int HighlightShade = 2;
@@ -117,7 +121,7 @@ namespace
             vramSetBankA(VRAM_A_MAIN_BG);
             vramSetBankB(VRAM_B_MAIN_SPRITE);
             lcdMainOnTop();
-            consoleDemoInit();
+            bottomConsole = consoleDemoInit();
 
             const int background = bgInit(BackgroundLayer, BgType_Text8bpp, BgSize_T_256x256,
                                           BackgroundMapBase, BackgroundTileBase);
@@ -125,11 +129,17 @@ namespace
             u16 *tiles = bgGetGfxPtr(background);
             oamInit(&oamMain, SpriteMapping_1D_32, false);
 
+            consoleInit(&topConsole, ScoreLayer, BgType_Text4bpp, BgSize_T_256x256,
+                        ScoreMapBase, ScoreTileBase, true, true);
+            bgSetPriority(background, 1);
+            bgSetPriority(topConsole.bgId, 0);
+
             BG_PALETTE[BackdropColor] = RGB15(3, 4, 8);
             BG_PALETTE[GridLineColor] = RGB15(4, 5, 9);
             BG_PALETTE[GridFillColor] = RGB15(7, 8, 13);
             BG_PALETTE[BorderFillColor] = RGB15(11, 14, 20);
             BG_PALETTE[BorderHighlightColor] = RGB15(18, 21, 27);
+            BG_PALETTE[ConsoleTextColor] = RGB15(31, 31, 31);
             const std::array<std::array<u16, ShadesPerBlock>, ShapeCount> colors = {{
                 {{RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)}},
                 {{RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)}},
@@ -226,8 +236,13 @@ namespace
             }
             oamUpdate(&oamMain);
 
+            consoleSelect(&topConsole);
             consoleClear();
-            iprintf("KLAXYTRIS\n\nScore: %d\nLines: %d\n\n", score, lines);
+            iprintf("SCORE\n%d\n", score);
+
+            consoleSelect(bottomConsole);
+            consoleClear();
+            iprintf("KLAXYTRIS\n\nLines: %d\n\n", lines);
             if (gameOver)
             {
                 iprintf("Game over - START to play again\n");
@@ -240,6 +255,8 @@ namespace
 
     private:
         u16 *map;
+        PrintConsole topConsole;
+        PrintConsole *bottomConsole;
 
         static u8 tilePixel(int tile, int x, int y)
         {

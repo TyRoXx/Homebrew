@@ -27,8 +27,8 @@ devkitPro headers are treated as system headers.
 
 # Controls
 
-The colored playfield is displayed on the top screen. Score, lines, and controls
-are shown on the bottom screen.
+The colored playfield and score are displayed on the top screen. Lines and
+controls are shown on the bottom screen.
 
 - D-pad left/right: move the falling piece
 - D-pad down: move the piece down
