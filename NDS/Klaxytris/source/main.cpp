@@ -157,6 +157,16 @@ namespace
             return _level;
         }
 
+        int getExperience() const
+        {
+            return _experience;
+        }
+
+        int getExperienceForNextLevel() const
+        {
+            return 100;
+        }
+
         static int getGravityIntervalForLevel(int level)
         {
             return std::max(6, 31 - level);
@@ -164,7 +174,6 @@ namespace
 
     private:
         static constexpr int ScorePerLineCleared = 100;
-        static constexpr int ExperiencePerLevel = 100;
         static constexpr int ExperienceForPieceSpawned = 1;
         static constexpr int ExperienceForLineCleared = 10;
 
@@ -176,9 +185,9 @@ namespace
 
         void updateLevel()
         {
-            while (_experience >= ExperiencePerLevel)
+            while (_experience >= getExperienceForNextLevel())
             {
-                _experience -= ExperiencePerLevel;
+                _experience -= getExperienceForNextLevel();
                 ++_level;
             }
         }
@@ -270,7 +279,8 @@ namespace
         }
 
         void draw(const Board &board, const Piece &piece,
-                  bool gameOver, int score, int level, int lines, int fps)
+                  bool gameOver, int score, int level, int lines, int fps,
+                  int experience, int experienceForNextLevel)
         {
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
@@ -316,6 +326,7 @@ namespace
             consoleClear();
             iprintf("\nSCORE\n %6d\n", score);
             iprintf("\nLEVEL\n %6d\n", level);
+            iprintf("\nEXP\n %d/%d\n", experience, experienceForNextLevel);
 
             consoleSelect(_bottomConsole);
             consoleClear();
@@ -446,7 +457,7 @@ namespace
 
         void draw(Renderer &renderer, int fps) const
         {
-            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps);
+            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps, _progression.getExperience(), _progression.getExperienceForNextLevel());
         }
 
     private:
