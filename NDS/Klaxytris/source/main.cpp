@@ -596,7 +596,7 @@ private:
 int main()
 {
     std::srand(static_cast<unsigned int>(std::time(nullptr)));
-    keysSetRepeat(18, 5);
+    keysSetRepeat(14, 5);
 
     Renderer renderer;
     Game game;
