@@ -205,7 +205,7 @@ namespace
         }
 
         void draw(const Board &board, const Piece &piece,
-                  bool gameOver, int score, int lines)
+                  bool gameOver, int score, int lines, int fps)
         {
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
@@ -262,6 +262,7 @@ namespace
             {
                 iprintf("D-pad: move/down\nA: rotate   B: rotate CCW\n");
             }
+            drawFps(fps);
         }
 
     private:
@@ -293,6 +294,12 @@ namespace
                 return base + ShadowShade;
             }
             return base + FillShade;
+        }
+
+        void drawFps(int fps)
+        {
+            consoleSelect(_bottomConsole);
+            iprintf("\x1b[23;0HFPS: %d", fps);
         }
     };
 
@@ -371,9 +378,9 @@ namespace
             return _isGameOver;
         }
 
-        void draw(Renderer &renderer) const
+        void draw(Renderer &renderer, int fps) const
         {
-            renderer.draw(_board, _piece, _isGameOver, _score, _linesCleared);
+            renderer.draw(_board, _piece, _isGameOver, _score, _linesCleared, fps);
         }
 
     private:
@@ -490,6 +497,41 @@ namespace
     };
 } // namespace
 
+class FpsCounter
+{
+public:
+    FpsCounter()
+        : _frames(0), _fps(0)
+    {
+        cpuStartTiming(0);
+    }
+
+    bool tick()
+    {
+        ++_frames;
+        const u32 elapsed = cpuGetTiming();
+        if (elapsed < BUS_CLOCK)
+        {
+            return false;
+        }
+
+        const int previousFps = _fps;
+        _fps = static_cast<int>((static_cast<u64>(_frames) * BUS_CLOCK) / elapsed);
+        _frames = 0;
+        cpuStartTiming(0);
+        return (previousFps != _fps);
+    }
+
+    int getLastSecondFps() const
+    {
+        return _fps;
+    }
+
+private:
+    u32 _frames;
+    int _fps;
+};
+
 int main()
 {
     std::srand(static_cast<unsigned int>(std::time(nullptr)));
@@ -497,8 +539,9 @@ int main()
 
     Renderer renderer;
     Game game;
+    FpsCounter fpsCounter;
     swiWaitForVBlank();
-    game.draw(renderer);
+    game.draw(renderer, fpsCounter.getLastSecondFps());
     while (pmMainLoop())
     {
         swiWaitForVBlank();
@@ -506,7 +549,7 @@ int main()
 
         const int pressed = keysDown();
         const int repeated = keysDownRepeat();
-        bool hasGameStateChanged = false;
+        bool hasGameStateChanged = fpsCounter.tick();
         if (game.isGameOver())
         {
             if (pressed & KEY_START)
@@ -542,7 +585,7 @@ int main()
 
         if (hasGameStateChanged)
         {
-            game.draw(renderer);
+            game.draw(renderer, fpsCounter.getLastSecondFps());
         }
     }
 
