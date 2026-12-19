@@ -209,8 +209,7 @@ namespace
             _map = bgGetMapPtr(background);
             volatile u16 *const tiles = bgGetGfxPtr(background);
             volatile u16 *const spriteGfx = SPRITE_GFX;
-            volatile u16 *const bgPalette = BG_PALETTE;
-            volatile u16 *const spritePalette = SPRITE_PALETTE;
+            volatile u16 *const bgPalette = getBgPalette();
             oamInit(&oamMain, SpriteMapping_1D_32, false);
 
             consoleInit(&_topConsole, ScoreLayer, BgType_Text4bpp, BgSize_T_256x256,
@@ -218,32 +217,8 @@ namespace
             bgSetPriority(background, 1);
             bgSetPriority(_topConsole.bgId, 0);
 
-            bgPalette[BackdropColor] = RGB15(3, 4, 8);
-            bgPalette[GridLineColor] = RGB15(4, 5, 9);
-            bgPalette[GridFillColor] = RGB15(7, 8, 13);
-            bgPalette[BorderFillColor] = RGB15(11, 14, 20);
-            bgPalette[BorderHighlightColor] = RGB15(18, 21, 27);
             bgPalette[ConsoleTextColor] = RGB15(31, 31, 31);
-            const std::array<std::array<u16, ShadesPerBlock>, ShapeCount> colors = {{
-                {{RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)}},
-                {{RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)}},
-                {{RGB15(17, 7, 0), RGB15(31, 16, 0), RGB15(31, 25, 14)}},
-                {{RGB15(16, 13, 0), RGB15(31, 27, 0), RGB15(31, 31, 17)}},
-                {{RGB15(2, 14, 3), RGB15(4, 27, 7), RGB15(18, 31, 18)}},
-                {{RGB15(10, 2, 15), RGB15(21, 7, 28), RGB15(29, 19, 31)}},
-                {{RGB15(16, 2, 2), RGB15(29, 5, 5), RGB15(31, 18, 18)}},
-            }};
-            for (int type = 0; type < ShapeCount; ++type)
-            {
-                for (int shade = 0; shade < ShadesPerBlock; ++shade)
-                {
-                    bgPalette[BlockColorBase + type * ShadesPerBlock + shade] = colors[type][shade];
-                }
-            }
-            for (int i = 0; i < BlockColorBase + ShapeCount * ShadesPerBlock; ++i)
-            {
-                spritePalette[i] = bgPalette[i];
-            }
+            updateColorSchemeForLevel(1);
 
             for (int tile = 0; tile < BlockTile + ShapeCount; ++tile)
             {
@@ -281,6 +256,7 @@ namespace
                   bool gameOver, int score, int level, int lines, int fps,
                   int experiencePercent, int piecesSpawned)
         {
+            updateColorSchemeForLevel(level);
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
                 for (int x = 0; x < BoardWidth; ++x)
@@ -346,6 +322,109 @@ namespace
         volatile u16 *_map;
         PrintConsole _topConsole;
         PrintConsole *_bottomConsole;
+        int _lastLevel = 0;
+
+        volatile u16 *getBgPalette()
+        {
+            return BG_PALETTE;
+        }
+
+        static int normalizeHue(int hue)
+        {
+            hue %= 360;
+            return hue < 0 ? hue + 360 : hue;
+        }
+
+        static u16 hsvToRgb15(int hue, int saturation, int value)
+        {
+            hue = normalizeHue(hue);
+            saturation = std::max(0, std::min(31, saturation));
+            value = std::max(0, std::min(31, value));
+
+            const int sector = hue / 60;
+            const int offset = hue % 60;
+            const int chroma = (value * saturation) / 31;
+            const int second = (chroma * offset) / 60;
+
+            int red = 0;
+            int green = 0;
+            int blue = 0;
+            if (sector == 0)
+            {
+                red = chroma;
+                green = second;
+            }
+            else if (sector == 1)
+            {
+                red = chroma - second;
+                green = chroma;
+            }
+            else if (sector == 2)
+            {
+                green = chroma;
+                blue = second;
+            }
+            else if (sector == 3)
+            {
+                green = chroma - second;
+                blue = chroma;
+            }
+            else if (sector == 4)
+            {
+                red = second;
+                blue = chroma;
+            }
+            else
+            {
+                red = chroma;
+                blue = chroma - second;
+            }
+
+            const int minimum = value - chroma;
+            red += minimum;
+            green += minimum;
+            blue += minimum;
+            return RGB15(red, green, blue);
+        }
+
+        void updateColorSchemeForLevel(int level)
+        {
+            if (_lastLevel == level)
+            {
+                return;
+            }
+
+            _lastLevel = level;
+            volatile u16 *const bgPalette = getBgPalette();
+            volatile u16 *const spritePalette = SPRITE_PALETTE;
+
+            // A golden-angle hue step makes successive levels visibly distinct,
+            // while remaining deterministic for a given level.
+            const int levelIndex = std::max(0, level - 1);
+            const int baseHue = normalizeHue((levelIndex % 360) * 137);
+
+            bgPalette[BackdropColor] = hsvToRgb15(baseHue + 180, 8, 6);
+            bgPalette[GridLineColor] = hsvToRgb15(baseHue + 180, 11, 11);
+            bgPalette[GridFillColor] = hsvToRgb15(baseHue + 180, 9, 16);
+            bgPalette[BorderFillColor] = hsvToRgb15(baseHue + 20, 18, 18);
+            bgPalette[BorderHighlightColor] = hsvToRgb15(baseHue + 20, 14, 27);
+
+            for (int type = 0; type < ShapeCount; ++type)
+            {
+                const int hue = normalizeHue(baseHue + type * 360 / ShapeCount);
+                const u16 colors[ShadesPerBlock] = {
+                    hsvToRgb15(hue, 24, 17),
+                    hsvToRgb15(hue, 28, 25),
+                    hsvToRgb15(hue, 18, 31),
+                };
+                for (int shade = 0; shade < ShadesPerBlock; ++shade)
+                {
+                    const int paletteIndex = BlockColorBase + type * ShadesPerBlock + shade;
+                    bgPalette[paletteIndex] = colors[shade];
+                    spritePalette[paletteIndex] = colors[shade];
+                }
+            }
+        }
 
         static u8 tilePixel(int tile, int x, int y)
         {
