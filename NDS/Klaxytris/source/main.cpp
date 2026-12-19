@@ -132,8 +132,12 @@ namespace
 
             const int background = bgInit(BackgroundLayer, BgType_Text8bpp, BgSize_T_256x256,
                                           BackgroundMapBase, BackgroundTileBase);
+            // Keep palette RAM and VRAM accesses as halfwords; byte writes are unsupported.
             _map = bgGetMapPtr(background);
-            u16 *tiles = bgGetGfxPtr(background);
+            volatile u16 *const tiles = bgGetGfxPtr(background);
+            volatile u16 *const spriteGfx = SPRITE_GFX;
+            volatile u16 *const bgPalette = BG_PALETTE;
+            volatile u16 *const spritePalette = SPRITE_PALETTE;
             oamInit(&oamMain, SpriteMapping_1D_32, false);
 
             consoleInit(&_topConsole, ScoreLayer, BgType_Text4bpp, BgSize_T_256x256,
@@ -141,12 +145,12 @@ namespace
             bgSetPriority(background, 1);
             bgSetPriority(_topConsole.bgId, 0);
 
-            BG_PALETTE[BackdropColor] = RGB15(3, 4, 8);
-            BG_PALETTE[GridLineColor] = RGB15(4, 5, 9);
-            BG_PALETTE[GridFillColor] = RGB15(7, 8, 13);
-            BG_PALETTE[BorderFillColor] = RGB15(11, 14, 20);
-            BG_PALETTE[BorderHighlightColor] = RGB15(18, 21, 27);
-            BG_PALETTE[ConsoleTextColor] = RGB15(31, 31, 31);
+            bgPalette[BackdropColor] = RGB15(3, 4, 8);
+            bgPalette[GridLineColor] = RGB15(4, 5, 9);
+            bgPalette[GridFillColor] = RGB15(7, 8, 13);
+            bgPalette[BorderFillColor] = RGB15(11, 14, 20);
+            bgPalette[BorderHighlightColor] = RGB15(18, 21, 27);
+            bgPalette[ConsoleTextColor] = RGB15(31, 31, 31);
             const std::array<std::array<u16, ShadesPerBlock>, ShapeCount> colors = {{
                 {{RGB15(0, 12, 16), RGB15(0, 24, 28), RGB15(18, 31, 31)}},
                 {{RGB15(2, 4, 15), RGB15(4, 10, 28), RGB15(16, 21, 31)}},
@@ -160,14 +164,12 @@ namespace
             {
                 for (int shade = 0; shade < ShadesPerBlock; ++shade)
                 {
-                    BG_PALETTE[BlockColorBase + type * ShadesPerBlock + shade] = colors[type][shade];
+                    bgPalette[BlockColorBase + type * ShadesPerBlock + shade] = colors[type][shade];
                 }
             }
-            // Palette memory requires halfword or word writes, including the final entry.
-            volatile u16 *const spritePalette = SPRITE_PALETTE;
             for (int i = 0; i < BlockColorBase + ShapeCount * ShadesPerBlock; ++i)
             {
-                spritePalette[i] = BG_PALETTE[i];
+                spritePalette[i] = bgPalette[i];
             }
 
             for (int tile = 0; tile < BlockTile + ShapeCount; ++tile)
@@ -182,8 +184,8 @@ namespace
                         tiles[tile * WordsPerTile + y * WordsPerTileRow + x / PixelsPerWord] = pixels;
                         if (tile >= BlockTile)
                         {
-                            SPRITE_GFX[(tile - BlockTile) * WordsPerTile +
-                                       y * WordsPerTileRow + x / PixelsPerWord] = pixels;
+                            spriteGfx[(tile - BlockTile) * WordsPerTile +
+                                      y * WordsPerTileRow + x / PixelsPerWord] = pixels;
                         }
                     }
                 }
@@ -263,7 +265,7 @@ namespace
         }
 
     private:
-        u16 *_map;
+        volatile u16 *_map;
         PrintConsole _topConsole;
         PrintConsole *_bottomConsole;
 
