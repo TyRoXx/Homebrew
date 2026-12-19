@@ -42,6 +42,7 @@ namespace
     constexpr int GridFillColor = 2;
     constexpr int BorderFillColor = 3;
     constexpr int BorderHighlightColor = 4;
+    constexpr int BorderShadowColor = 5;
     constexpr int BlockColorBase = 32;
     constexpr int ConsoleTextColor = 15;
     constexpr int ShadowShade = 0;
@@ -408,6 +409,7 @@ namespace
             bgPalette[GridFillColor] = hsvToRgb15(baseHue + 180, 5, 10);
             bgPalette[BorderFillColor] = hsvToRgb15(baseHue + 20, 8, 13);
             bgPalette[BorderHighlightColor] = hsvToRgb15(baseHue + 20, 7, 20);
+            bgPalette[BorderShadowColor] = hsvToRgb15(baseHue + 20, 9, 7);
 
             for (int type = 0; type < ShapeCount; ++type)
             {
@@ -438,7 +440,31 @@ namespace
             }
             if (tile == BorderTile)
             {
-                return x == 0 || y == 0 ? BorderHighlightColor : BorderFillColor;
+                if (x == 0 || y == 0)
+                {
+                    return BorderHighlightColor;
+                }
+                if (x == TileSize - 1 || y == TileSize - 1)
+                {
+                    return BorderShadowColor;
+                }
+                if (x == 1 || y == 1)
+                {
+                    return ((x + y) % 4 == 1) ? BorderShadowColor : BorderFillColor;
+                }
+                if (x == TileSize - 2 || y == TileSize - 2)
+                {
+                    return ((x + y) % 4 == 2) ? BorderHighlightColor : BorderShadowColor;
+                }
+                if ((x + y) % 4 == 0)
+                {
+                    return BorderHighlightColor;
+                }
+                if ((x + y) % 4 == 2)
+                {
+                    return BorderShadowColor;
+                }
+                return BorderFillColor;
             }
             const int base = BlockColorBase + (tile - BlockTile) * ShadesPerBlock;
             if (x == 0 || y == 0)
