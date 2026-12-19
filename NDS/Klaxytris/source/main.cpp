@@ -492,6 +492,7 @@ namespace
         Game()
             : _board{}, _piece{}, _gravityFrames(0), _isGameOver(false)
         {
+            selectNextShape();
             spawnPiece();
         }
 
@@ -569,6 +570,7 @@ namespace
 
     private:
         Board _board;
+        int _nextShape = 0;
         Piece _piece;
         int _gravityFrames;
         bool _isGameOver;
@@ -598,10 +600,15 @@ namespace
             return true;
         }
 
+        void selectNextShape()
+        {
+            _nextShape = std::rand() % ShapeCount;
+        }
+
         void spawnPiece()
         {
-            const int type = std::rand() % ShapeCount;
-            _piece.type = type;
+            _piece.type = _nextShape;
+            selectNextShape();
             int shapeOffsetY = ShapeSize;
             int shapeWidth = 0;
             int shapeHeight = 0;
@@ -609,7 +616,7 @@ namespace
             {
                 for (int x = 0; x < ShapeSize; ++x)
                 {
-                    _piece.cells[y][x] = Shapes[type][y][x];
+                    _piece.cells[y][x] = Shapes[_piece.type][y][x];
                     if (_piece.cells[y][x] == '#')
                     {
                         shapeWidth = std::max(shapeWidth, x + 1);
