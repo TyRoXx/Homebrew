@@ -406,8 +406,8 @@ namespace
             bgPalette[BackdropColor] = hsvToRgb15(baseHue + 180, 4, 4);
             bgPalette[GridLineColor] = hsvToRgb15(baseHue + 180, 6, 8);
             bgPalette[GridFillColor] = hsvToRgb15(baseHue + 180, 5, 10);
-            bgPalette[BorderFillColor] = hsvToRgb15(baseHue + 20, 18, 18);
-            bgPalette[BorderHighlightColor] = hsvToRgb15(baseHue + 20, 14, 27);
+            bgPalette[BorderFillColor] = hsvToRgb15(baseHue + 20, 8, 13);
+            bgPalette[BorderHighlightColor] = hsvToRgb15(baseHue + 20, 7, 20);
 
             for (int type = 0; type < ShapeCount; ++type)
             {
