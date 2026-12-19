@@ -119,6 +119,71 @@ namespace
         int type;
     };
 
+    class Progression
+    {
+    public:
+        void pieceSpawned()
+        {
+            ++_piecesSpawned;
+            _experience += ExperienceForPieceSpawned;
+            updateLevel();
+        }
+
+        void lineCleared()
+        {
+            ++_linesCleared;
+            _score += ScorePerLineCleared;
+            _experience += ExperienceForLineCleared;
+            updateLevel();
+        }
+
+        int getPiecesSpawned() const
+        {
+            return _piecesSpawned;
+        }
+
+        int getScore() const
+        {
+            return _score;
+        }
+
+        int getLinesCleared() const
+        {
+            return _linesCleared;
+        }
+
+        int getLevel() const
+        {
+            return _level;
+        }
+
+        static int getGravityIntervalForLevel(int level)
+        {
+            return std::max(6, 31 - level);
+        }
+
+    private:
+        static constexpr int ScorePerLineCleared = 100;
+        static constexpr int ExperiencePerLevel = 100;
+        static constexpr int ExperienceForPieceSpawned = 1;
+        static constexpr int ExperienceForLineCleared = 10;
+
+        int _piecesSpawned = 0;
+        int _linesCleared = 0;
+        int _score = 0;
+        int _level = 1;
+        int _experience = 0;
+
+        void updateLevel()
+        {
+            while (_experience >= ExperiencePerLevel)
+            {
+                _experience -= ExperiencePerLevel;
+                ++_level;
+            }
+        }
+    };
+
     class Renderer
     {
     public:
@@ -205,7 +270,7 @@ namespace
         }
 
         void draw(const Board &board, const Piece &piece,
-                  bool gameOver, int score, int lines, int fps)
+                  bool gameOver, int score, int level, int lines, int fps)
         {
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
@@ -250,6 +315,7 @@ namespace
             consoleSelect(&_topConsole);
             consoleClear();
             iprintf("\nSCORE\n %6d\n", score);
+            iprintf("\nLEVEL\n %6d\n", level);
 
             consoleSelect(_bottomConsole);
             consoleClear();
@@ -307,7 +373,7 @@ namespace
     {
     public:
         Game()
-            : _board{}, _piece{}, _score(0), _linesCleared(0), _gravityFrames(0), _isGameOver(false)
+            : _board{}, _piece{}, _gravityFrames(0), _isGameOver(false)
         {
             spawnPiece();
         }
@@ -351,10 +417,10 @@ namespace
             }
 
             ++_gravityFrames;
-            const int interval = _linesCleared < 30 ? 30 - _linesCleared : 6;
+            const int interval = Progression::getGravityIntervalForLevel(_progression.getLevel());
             if (_gravityFrames >= interval)
             {
-                _gravityFrames = 0;
+                _gravityFrames -= interval;
                 return stepDown();
             }
             return false;
@@ -380,16 +446,15 @@ namespace
 
         void draw(Renderer &renderer, int fps) const
         {
-            renderer.draw(_board, _piece, _isGameOver, _score, _linesCleared, fps);
+            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps);
         }
 
     private:
         Board _board;
         Piece _piece;
-        int _score;
-        int _linesCleared;
         int _gravityFrames;
         bool _isGameOver;
+        Progression _progression;
 
         bool fits(int x, int y, const Shape &cells) const
         {
@@ -435,7 +500,11 @@ namespace
             }
             _piece.x = (BoardWidth - shapeWidth) / 2;
             _piece.y = InvisibleRows - shapeHeight;
-            if (!fits(_piece.x, _piece.y, _piece.cells))
+            if (fits(_piece.x, _piece.y, _piece.cells))
+            {
+                _progression.pieceSpawned();
+            }
+            else
             {
                 _isGameOver = true;
             }
@@ -460,7 +529,6 @@ namespace
 
         void clearLines()
         {
-            int cleared = 0;
             for (int y = BoardHeight - 1; y >= 0; --y)
             {
                 bool full = true;
@@ -478,20 +546,13 @@ namespace
                     continue;
                 }
 
-                ++cleared;
+                _progression.lineCleared();
                 for (int row = y; row > 0; --row)
                 {
                     _board[row] = _board[row - 1];
                 }
                 _board[0].fill(EmptyCell);
                 ++y;
-            }
-
-            if (cleared > 0)
-            {
-                static const std::array<int, BlocksPerPiece + 1> points = {0, 100, 300, 500, 800};
-                _score += points[cleared];
-                _linesCleared += cleared;
             }
         }
     };
