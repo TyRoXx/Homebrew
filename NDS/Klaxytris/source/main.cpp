@@ -496,6 +496,7 @@ namespace
         {
             const int type = std::rand() % ShapeCount;
             _piece.type = type;
+            int shapeOffsetY = ShapeSize;
             int shapeWidth = 0;
             int shapeHeight = 0;
             for (int y = 0; y < ShapeSize; ++y)
@@ -507,19 +508,21 @@ namespace
                     {
                         shapeWidth = std::max(shapeWidth, x + 1);
                         shapeHeight = std::max(shapeHeight, y + 1);
+                        shapeOffsetY = std::min(shapeOffsetY, y);
                     }
                 }
             }
             _piece.x = (BoardWidth - shapeWidth) / 2;
-            _piece.y = InvisibleRows - shapeHeight;
-            if (fits(_piece.x, _piece.y, _piece.cells))
+            for (int y = InvisibleRows - shapeOffsetY; y >= 0; --y)
             {
-                _progression.pieceSpawned();
+                _piece.y = y;
+                if (fits(_piece.x, _piece.y, _piece.cells))
+                {
+                    _progression.pieceSpawned();
+                    return;
+                }
             }
-            else
-            {
-                _isGameOver = true;
-            }
+            _isGameOver = true;
         }
 
         void lockPiece()
