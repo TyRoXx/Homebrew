@@ -249,7 +249,7 @@ namespace
 
             consoleSelect(&_topConsole);
             consoleClear();
-            iprintf("SCORE\n%d\n", score);
+            iprintf("\nSCORE\n %6d\n", score);
 
             consoleSelect(_bottomConsole);
             consoleClear();
