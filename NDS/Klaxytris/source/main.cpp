@@ -95,12 +95,19 @@ namespace
     using Board = std::array<std::array<u8, BoardWidth>, BoardHeight>;
 
     const std::array<std::array<const char *, ShapeSize>, ShapeCount> Shapes = {{
+        // line
         {{"....", "####", "....", "...."}},
+        // L-shaped
         {{"#...", "###.", "....", "...."}},
+        // J-shaped
         {{"..#.", "###.", "....", "...."}},
+        // O-shaped
         {{".##.", ".##.", "....", "...."}},
+        // S-shaped
         {{".##.", "##..", "....", "...."}},
+        // T-shaped
         {{".#..", "###.", "....", "...."}},
+        // Z-shaped
         {{"##..", ".##.", "....", "...."}},
     }};
 
