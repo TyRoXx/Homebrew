@@ -325,16 +325,6 @@ namespace
             return false;
         }
 
-        bool drop()
-        {
-            while (fits(_piece.x, _piece.y + 1, _piece.cells))
-            {
-                ++_piece.y;
-            }
-            lockPiece();
-            return true;
-        }
-
         bool tick()
         {
             if (_isGameOver)
