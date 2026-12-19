@@ -189,7 +189,7 @@ namespace
         }
 
     private:
-        static constexpr int ScorePerLineCleared = 100;
+        static constexpr int ScorePerLineCleared = 10;
         static constexpr int ExperienceForLineCleared = 1;
 
         int _piecesSpawned = 0;
