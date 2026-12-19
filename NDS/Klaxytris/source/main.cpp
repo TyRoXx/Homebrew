@@ -13,6 +13,8 @@ namespace
     constexpr int ShapeCount = 7;
     constexpr int BoardTileX = 11;
     constexpr int BoardTileY = 0;
+    constexpr int NextTileX = 25;
+    constexpr int NextTileY = 3;
     constexpr int TileSize = 8;
     constexpr int MapWidth = 32;
     constexpr int MapHeight = 32;
@@ -256,7 +258,7 @@ namespace
 
         void draw(const Board &board, const Piece &piece,
                   bool gameOver, int score, int level, int lines, int fps,
-                  int experiencePercent, int piecesSpawned)
+                  int experiencePercent, int piecesSpawned, int nextShape)
         {
             updateColorSchemeForLevel(level);
             for (int y = InvisibleRows; y < BoardHeight; ++y)
@@ -292,10 +294,61 @@ namespace
                         }
                     }
                 }
+
+                while (sprite < BlocksPerPiece)
+                {
+                    oamSetHidden(&oamMain, sprite++, true);
+                }
+
+                int previewSprite = BlocksPerPiece;
+                for (int i = BlocksPerPiece; i < BlocksPerPiece * 2; ++i)
+                {
+                    oamSetHidden(&oamMain, i, true);
+                }
+
+                int shapeOffsetX = ShapeSize;
+                int shapeOffsetY = ShapeSize;
+                int shapeWidth = 0;
+                int shapeHeight = 0;
+                for (int y = 0; y < ShapeSize; ++y)
+                {
+                    for (int x = 0; x < ShapeSize; ++x)
+                    {
+                        if (Shapes[nextShape][y][x] == '#')
+                        {
+                            shapeOffsetX = std::min(shapeOffsetX, x);
+                            shapeOffsetY = std::min(shapeOffsetY, y);
+                            shapeWidth = std::max(shapeWidth, x + 1);
+                            shapeHeight = std::max(shapeHeight, y + 1);
+                        }
+                    }
+                }
+                shapeWidth -= shapeOffsetX;
+                shapeHeight -= shapeOffsetY;
+
+                for (int y = 0; y < ShapeSize; ++y)
+                {
+                    for (int x = 0; x < ShapeSize; ++x)
+                    {
+                        if (Shapes[nextShape][y][x] == '#')
+                        {
+                            oamSet(&oamMain, previewSprite++,
+                                   (NextTileX + (ShapeSize - shapeWidth) / 2 + x - shapeOffsetX) * TileSize,
+                                   (NextTileY + (ShapeSize - shapeHeight) / 2 + y - shapeOffsetY) * TileSize,
+                                   SpritePriority, SpritePalette, SpriteSize_8x8,
+                                   SpriteColorFormat_256Color,
+                                   SPRITE_GFX + nextShape * WordsPerTile, NoAffineTransform,
+                                   false, false, false, false, false);
+                        }
+                    }
+                }
             }
-            while (sprite < BlocksPerPiece)
+            if (gameOver)
             {
-                oamSetHidden(&oamMain, sprite++, true);
+                for (int i = 0; i < BlocksPerPiece * 2; ++i)
+                {
+                    oamSetHidden(&oamMain, i, true);
+                }
             }
             oamUpdate(&oamMain);
 
@@ -565,7 +618,7 @@ namespace
         void draw(Renderer &renderer, int fps) const
         {
             const int experiencePercent = _progression.getExperience() * 100 / _progression.getExperienceForNextLevel();
-            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps, experiencePercent, _progression.getPiecesSpawned());
+            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps, experiencePercent, _progression.getPiecesSpawned(), _nextShape);
         }
 
     private:
