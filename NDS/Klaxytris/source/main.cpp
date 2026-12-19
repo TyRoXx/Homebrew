@@ -125,7 +125,6 @@ namespace
         void pieceSpawned()
         {
             ++_piecesSpawned;
-            _experience += ExperienceForPieceSpawned;
             updateLevel();
         }
 
@@ -164,7 +163,8 @@ namespace
 
         int getExperienceForNextLevel() const
         {
-            return 100;
+            // Levels take longer and longer so that the speed of gravity won't kill the player too quickly.
+            return ExperienceForLineCleared * (3 + _level);
         }
 
         static int getGravityIntervalForLevel(int level)
@@ -174,8 +174,7 @@ namespace
 
     private:
         static constexpr int ScorePerLineCleared = 100;
-        static constexpr int ExperienceForPieceSpawned = 1;
-        static constexpr int ExperienceForLineCleared = 10;
+        static constexpr int ExperienceForLineCleared = 1;
 
         int _piecesSpawned = 0;
         int _linesCleared = 0;
@@ -280,7 +279,7 @@ namespace
 
         void draw(const Board &board, const Piece &piece,
                   bool gameOver, int score, int level, int lines, int fps,
-                  int experience, int experienceForNextLevel)
+                  int experiencePercent, int piecesSpawned)
         {
             for (int y = InvisibleRows; y < BoardHeight; ++y)
             {
@@ -326,11 +325,12 @@ namespace
             consoleClear();
             iprintf("\nSCORE\n %6d\n", score);
             iprintf("\nLEVEL\n %6d\n", level);
-            iprintf("\nEXP\n %d/%d\n", experience, experienceForNextLevel);
+            iprintf("\nEXP\n    %2d%%\n", experiencePercent);
 
             consoleSelect(_bottomConsole);
             consoleClear();
-            iprintf("KLAXYTRIS\n\nLines cleared: %d\n\n", lines);
+            iprintf("KLAXYTRIS\n\nLines cleared: %d\n", lines);
+            iprintf("Pieces spawned: %d\n\n", piecesSpawned);
             if (gameOver)
             {
                 iprintf("Game over - START to play again\n");
@@ -457,7 +457,8 @@ namespace
 
         void draw(Renderer &renderer, int fps) const
         {
-            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps, _progression.getExperience(), _progression.getExperienceForNextLevel());
+            const int experiencePercent = _progression.getExperience() * 100 / _progression.getExperienceForNextLevel();
+            renderer.draw(_board, _piece, _isGameOver, _progression.getScore(), _progression.getLevel(), _progression.getLinesCleared(), fps, experiencePercent, _progression.getPiecesSpawned());
         }
 
     private:
