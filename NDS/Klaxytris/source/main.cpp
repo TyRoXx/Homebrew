@@ -163,9 +163,11 @@ namespace
                     BG_PALETTE[BlockColorBase + type * ShadesPerBlock + shade] = colors[type][shade];
                 }
             }
+            // Palette memory requires halfword or word writes, including the final entry.
+            volatile u16 *const spritePalette = SPRITE_PALETTE;
             for (int i = 0; i < BlockColorBase + ShapeCount * ShadesPerBlock; ++i)
             {
-                SPRITE_PALETTE[i] = BG_PALETTE[i];
+                spritePalette[i] = BG_PALETTE[i];
             }
 
             for (int tile = 0; tile < BlockTile + ShapeCount; ++tile)
