@@ -333,7 +333,7 @@ namespace
                         if (Shapes[nextShape][y][x] == '#')
                         {
                             oamSet(&oamMain, previewSprite++,
-                                   (NextTileX + (ShapeSize - shapeWidth) / 2 + x - shapeOffsetX) * TileSize,
+                                   (NextTileX + (ShapeSize - shapeWidth + 1) / 2 + x - shapeOffsetX) * TileSize,
                                    (NextTileY + (ShapeSize - shapeHeight) / 2 + y - shapeOffsetY) * TileSize,
                                    SpritePriority, SpritePalette, SpriteSize_8x8,
                                    SpriteColorFormat_256Color,
@@ -355,7 +355,8 @@ namespace
             consoleSelect(&_topConsole);
             consoleClear();
             iprintf("\nSCORE\n %6d\n", score);
-            iprintf("\nLEVEL\n %6d\n", level);
+            iprintf("\x1b[2;25HNEXT");
+            iprintf("\n\nLEVEL\n %6d\n", level);
             iprintf("\nEXP\n    %2d%%\n", experiencePercent);
 
             consoleSelect(_bottomConsole);
