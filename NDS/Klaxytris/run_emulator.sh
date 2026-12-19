@@ -4,5 +4,7 @@
 
 while true; do
 	../melonDS "$(pwd)/Klaxytris.nds"
-    sleep 0.5
+	while ! make; do
+		sleep 5
+	done
 done
