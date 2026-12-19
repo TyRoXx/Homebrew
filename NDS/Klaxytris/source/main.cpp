@@ -319,7 +319,7 @@ namespace
 
             consoleSelect(_bottomConsole);
             consoleClear();
-            iprintf("KLAXYTRIS\n\nLines: %d\n\n", lines);
+            iprintf("KLAXYTRIS\n\nLines cleared: %d\n\n", lines);
             if (gameOver)
             {
                 iprintf("Game over - START to play again\n");
