@@ -471,7 +471,9 @@ namespace
             const int levelIndex = std::max(0, level - 1);
             const int baseHue = normalizeHue((levelIndex % 360) * 137);
 
-            bgPalette[BackdropColor] = hsvToRgb15(baseHue + 180, 4, 4);
+            const u16 backdropColor = hsvToRgb15(baseHue + 180, 4, 4);
+            bgPalette[BackdropColor] = backdropColor;
+            BG_PALETTE_SUB[BackdropColor] = backdropColor;
             bgPalette[GridLineColor] = hsvToRgb15(baseHue + 180, 6, 8);
             bgPalette[GridFillColor] = hsvToRgb15(baseHue + 180, 5, 10);
             bgPalette[BorderFillColor] = hsvToRgb15(baseHue + 20, 8, 13);
