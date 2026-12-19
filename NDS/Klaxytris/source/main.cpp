@@ -300,7 +300,7 @@ namespace
     {
     public:
         Game()
-            : _board{}, _piece{}, _score(0), _linesCLeared(0), _gravityFrames(0), _isGameOver(false)
+            : _board{}, _piece{}, _score(0), _linesCleared(0), _gravityFrames(0), _isGameOver(false)
         {
             spawnPiece();
         }
@@ -344,7 +344,7 @@ namespace
             }
 
             ++_gravityFrames;
-            const int interval = _linesCLeared < 30 ? 30 - _linesCLeared : 6;
+            const int interval = _linesCleared < 30 ? 30 - _linesCleared : 6;
             if (_gravityFrames >= interval)
             {
                 _gravityFrames = 0;
@@ -373,14 +373,14 @@ namespace
 
         void draw(Renderer &renderer) const
         {
-            renderer.draw(_board, _piece, _isGameOver, _score, _linesCLeared);
+            renderer.draw(_board, _piece, _isGameOver, _score, _linesCleared);
         }
 
     private:
         Board _board;
         Piece _piece;
         int _score;
-        int _linesCLeared;
+        int _linesCleared;
         int _gravityFrames;
         bool _isGameOver;
 
@@ -484,7 +484,7 @@ namespace
             {
                 static const std::array<int, BlocksPerPiece + 1> points = {0, 100, 300, 500, 800};
                 _score += points[cleared];
-                _linesCLeared += cleared;
+                _linesCleared += cleared;
             }
         }
     };
