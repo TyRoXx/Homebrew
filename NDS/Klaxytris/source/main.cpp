@@ -289,7 +289,7 @@ namespace
     {
     public:
         Game()
-            : _board{}, _piece{}, _score(0), _lines(0), _gravityFrames(0), _gameOver(false)
+            : _board{}, _piece{}, _score(0), _linesCLeared(0), _gravityFrames(0), _isGameOver(false)
         {
             spawnPiece();
         }
@@ -337,13 +337,13 @@ namespace
 
         bool tick()
         {
-            if (_gameOver)
+            if (_isGameOver)
             {
                 return false;
             }
 
             ++_gravityFrames;
-            const int interval = _lines < 30 ? 30 - _lines : 6;
+            const int interval = _linesCLeared < 30 ? 30 - _linesCLeared : 6;
             if (_gravityFrames >= interval)
             {
                 _gravityFrames = 0;
@@ -367,21 +367,21 @@ namespace
 
         bool isGameOver() const
         {
-            return _gameOver;
+            return _isGameOver;
         }
 
         void draw(Renderer &renderer) const
         {
-            renderer.draw(_board, _piece, _gameOver, _score, _lines);
+            renderer.draw(_board, _piece, _isGameOver, _score, _linesCLeared);
         }
 
     private:
         Board _board;
         Piece _piece;
         int _score;
-        int _lines;
+        int _linesCLeared;
         int _gravityFrames;
-        bool _gameOver;
+        bool _isGameOver;
 
         bool fits(int x, int y, const Shape &cells) const
         {
@@ -429,7 +429,7 @@ namespace
             _piece.y = InvisibleRows - shapeHeight;
             if (!fits(_piece.x, _piece.y, _piece.cells))
             {
-                _gameOver = true;
+                _isGameOver = true;
             }
         }
 
@@ -483,7 +483,7 @@ namespace
             {
                 static const std::array<int, BlocksPerPiece + 1> points = {0, 100, 300, 500, 800};
                 _score += points[cleared];
-                _lines += cleared;
+                _linesCLeared += cleared;
             }
         }
     };
@@ -505,41 +505,41 @@ int main()
 
         const int pressed = keysDown();
         const int repeated = keysDownRepeat();
-        bool changed = false;
+        bool hasGameStateChanged = false;
         if (game.isGameOver())
         {
             if (pressed & KEY_START)
             {
                 game = Game();
-                changed = true;
+                hasGameStateChanged = true;
             }
         }
         else
         {
             if (repeated & KEY_LEFT)
             {
-                changed |= game.move(-1);
+                hasGameStateChanged |= game.move(-1);
             }
             if (repeated & KEY_RIGHT)
             {
-                changed |= game.move(1);
+                hasGameStateChanged |= game.move(1);
             }
             if (repeated & KEY_DOWN)
             {
-                changed |= game.stepDown();
+                hasGameStateChanged |= game.stepDown();
             }
             if (pressed & KEY_A)
             {
-                changed |= game.rotate(RotateDirection::Clockwise);
+                hasGameStateChanged |= game.rotate(RotateDirection::Clockwise);
             }
             if (pressed & KEY_B)
             {
-                changed |= game.rotate(RotateDirection::CounterClockwise);
+                hasGameStateChanged |= game.rotate(RotateDirection::CounterClockwise);
             }
-            changed |= game.tick();
+            hasGameStateChanged |= game.tick();
         }
 
-        if (changed)
+        if (hasGameStateChanged)
         {
             game.draw(renderer);
         }
