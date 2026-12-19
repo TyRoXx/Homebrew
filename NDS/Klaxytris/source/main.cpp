@@ -1,4 +1,5 @@
 #include <nds.h>
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <ctime>
@@ -62,8 +63,10 @@ namespace
 
     Shape rotateShape(const Shape &shape, const RotateDirection direction)
     {
-        int actualWidth = 0;
-        int actualHeight = 0;
+        int minX = ShapeSize;
+        int minY = ShapeSize;
+        int maxX = 0;
+        int maxY = 0;
         Shape result{};
         for (int y = 0; y < ShapeSize; ++y)
         {
@@ -71,13 +74,22 @@ namespace
             {
                 if (shape[y][x] != '.')
                 {
-                    actualWidth = std::max(actualWidth, x + 1);
-                    actualHeight = std::max(actualHeight, y + 1);
+                    minX = std::min(minX, x);
+                    minY = std::min(minY, y);
+                    maxX = std::max(maxX, x);
+                    maxY = std::max(maxY, y);
                 }
                 result[y][x] = '.';
             }
         }
-        int rotationSize = std::max(actualWidth, actualHeight);
+        const int width = maxX - minX + 1;
+        const int height = maxY - minY + 1;
+        if (width == 2 && height == 2)
+        {
+            return shape;
+        }
+
+        const int rotationSize = (width == ShapeSize || height == ShapeSize) ? ShapeSize : ShapeSize - 1;
         for (int y = 0; y < rotationSize; ++y)
         {
             for (int x = 0; x < rotationSize; ++x)
