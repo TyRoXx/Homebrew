@@ -129,11 +129,12 @@ namespace
             updateLevel();
         }
 
-        void lineCleared()
+        void linesCleared(int lineCount)
         {
-            ++_linesCleared;
-            _score += ScorePerLineCleared;
-            _experience += ExperienceForLineCleared;
+            _linesCleared += lineCount;
+            // a lot of extra points for clearing multiple lines at once
+            _score += ScorePerLineCleared * lineCount * lineCount;
+            _experience += ExperienceForLineCleared * lineCount;
             updateLevel();
         }
 
@@ -649,6 +650,7 @@ namespace
 
         void clearLines()
         {
+            int linesCleared = 0;
             for (int y = BoardHeight - 1; y >= 0; --y)
             {
                 bool full = true;
@@ -666,13 +668,17 @@ namespace
                     continue;
                 }
 
-                _progression.lineCleared();
+                ++linesCleared;
                 for (int row = y; row > 0; --row)
                 {
                     _board[row] = _board[row - 1];
                 }
                 _board[0].fill(EmptyCell);
                 ++y;
+            }
+            if (linesCleared > 0)
+            {
+                _progression.linesCleared(linesCleared);
             }
         }
     };
