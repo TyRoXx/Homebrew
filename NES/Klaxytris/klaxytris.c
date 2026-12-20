@@ -104,6 +104,13 @@ typedef enum
 	KL_MESSAGE_PAUSED
 } kl_message;
 
+typedef struct
+{
+	kl_shape_type next_shapes[KL_SHAPE_COUNT];
+	uint8_t next_shape_index;
+} kl_shape_bag;
+
+kl_shape_bag shape_bag;
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
@@ -390,9 +397,42 @@ bool is_row_empty(const kl_shape *shape, uint8_t y)
 	return true;
 }
 
+void shape_bag_init(kl_shape_bag *bag)
+{
+	bag->next_shape_index = KL_SHAPE_COUNT;
+}
+
+kl_shape_type peek_next_piece(kl_shape_bag *bag)
+{
+	if (bag->next_shape_index == KL_SHAPE_COUNT)
+	{
+		uint8_t i;
+		bag->next_shape_index = 0;
+		for (i = 0; i < KL_SHAPE_COUNT; ++i)
+		{
+			bag->next_shapes[i] = i;
+		}
+		// Shuffle the array
+		for (i = KL_SHAPE_COUNT - 1; i > 0; --i)
+		{
+			uint8_t j = get_random_u8(i);
+			kl_shape_type temp = bag->next_shapes[i];
+			bag->next_shapes[i] = bag->next_shapes[j];
+			bag->next_shapes[j] = temp;
+		}
+	}
+	return bag->next_shapes[bag->next_shape_index];
+}
+
+void pop_next_piece(kl_shape_bag *bag)
+{
+	bag->next_shape_index++;
+}
+
 void select_next_piece(kl_visible_state *visible)
 {
-	visible->next_piece = get_random_u8(KL_SHAPE_COUNT - 1);
+	visible->next_piece = peek_next_piece(&shape_bag);
+	pop_next_piece(&shape_bag);
 }
 
 void create_shape(kl_shape *shape, kl_shape_type type)
@@ -646,6 +686,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
 			is_paused = false;
+			shape_bag_init(&shape_bag);
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
 			select_next_piece(visible);
 			spawn_piece(visible);
