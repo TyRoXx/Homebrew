@@ -45,7 +45,7 @@
 #define KL_PIECES_PER_LEVEL 15
 #define KL_SHAPE_COUNT 7
 #define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
-#define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 3)
+#define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 4)
 
 typedef bool kl_field_cell;
 typedef struct
@@ -427,7 +427,30 @@ void shape_bag_init(kl_shape_bag *bag)
 	bag->next_shape_index = KL_SHAPE_BAG_SIZE;
 }
 
-kl_shape_type peek_next_piece(kl_shape_bag *bag)
+kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
+{
+	uint8_t i;
+	uint8_t min_picked = statistics->pieces_spawned[0];
+	uint8_t least_picked_shapes[KL_SHAPE_COUNT];
+	uint8_t count = 0;
+	for (i = 1; i < KL_SHAPE_COUNT; ++i)
+	{
+		if (statistics->pieces_spawned[i] < min_picked)
+		{
+			min_picked = statistics->pieces_spawned[i];
+		}
+	}
+	for (i = 0; i < KL_SHAPE_COUNT; ++i)
+	{
+		if (statistics->pieces_spawned[i] == min_picked)
+		{
+			least_picked_shapes[count++] = i;
+		}
+	}
+	return least_picked_shapes[get_random_u8(count - 1)];
+}
+
+kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
 	if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
 	{
@@ -437,11 +460,14 @@ kl_shape_type peek_next_piece(kl_shape_bag *bag)
 		{
 			bag->next_shapes[i] = (i % KL_SHAPE_COUNT);
 		}
-		for (i = KL_SHAPE_BAG_EVEN_SECTION; i < KL_SHAPE_BAG_SIZE; ++i)
+		// add some unpredictable shapes
+		for (i = KL_SHAPE_BAG_EVEN_SECTION; i < (KL_SHAPE_BAG_SIZE - 1); ++i)
 		{
 			bag->next_shapes[i] = get_random_u8(KL_SHAPE_COUNT - 1);
 		}
-		// Shuffle the array
+		// try to lower variance a little bit
+		bag->next_shapes[KL_SHAPE_BAG_SIZE - 1] = choose_a_least_picked_shape(statistics);
+		// shuffle the array
 		for (i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
 		{
 			uint8_t j = get_random_u8(i);
@@ -460,7 +486,7 @@ void pop_next_piece(kl_shape_bag *bag)
 
 void select_next_piece(kl_visible_state *visible)
 {
-	visible->next_piece = peek_next_piece(&shape_bag);
+	visible->next_piece = peek_next_piece(&shape_bag, &visible->statistics);
 	pop_next_piece(&shape_bag);
 }
 
