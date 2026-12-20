@@ -125,6 +125,7 @@ kl_timespan next_auto_fall_time = 0;
 bool is_start_pressed = false;
 bool is_paused = false;
 bool is_moving_manually = false;
+uint8_t push_down_distance = 0;
 kl_timespan next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
 uint8_t current_manual_move_duration = 0;
 bool is_rotate_left_button_down = false;
@@ -658,6 +659,11 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 	*score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
 }
 
+uint16_t calculate_push_down_score(uint8_t push_down_distance)
+{
+	return push_down_distance / 4;
+}
+
 void fall_one_line(kl_visible_state *visible)
 {
 	if (try_move(visible, 0, 1))
@@ -665,6 +671,8 @@ void fall_one_line(kl_visible_state *visible)
 		return;
 	}
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
+	visible->score += calculate_push_down_score(push_down_distance);
+	push_down_distance = 0;
 	check_completed_lines(&visible->field, &visible->score);
 	spawn_piece(visible);
 	pieces_placed_on_current_level++;
@@ -756,7 +764,10 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 				{
 					if (pad & PAD_DOWN)
 					{
-						fall_one_line(visible);
+						if (try_move(visible, 0, 1))
+						{
+							push_down_distance++;
+						}
 					}
 					if (pad & PAD_LEFT)
 					{
