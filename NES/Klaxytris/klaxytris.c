@@ -44,6 +44,7 @@
 #define KL_MAX_LEVEL 255
 #define KL_PIECES_PER_LEVEL 10
 #define KL_SHAPE_COUNT 7
+#define KL_SHAPE_BAG_SIZE (KL_SHAPE_COUNT * 3)
 
 typedef bool kl_field_cell;
 typedef struct
@@ -106,7 +107,7 @@ typedef enum
 
 typedef struct
 {
-	kl_shape_type next_shapes[KL_SHAPE_COUNT];
+	kl_shape_type next_shapes[KL_SHAPE_BAG_SIZE];
 	uint8_t next_shape_index;
 } kl_shape_bag;
 
@@ -399,21 +400,21 @@ bool is_row_empty(const kl_shape *shape, uint8_t y)
 
 void shape_bag_init(kl_shape_bag *bag)
 {
-	bag->next_shape_index = KL_SHAPE_COUNT;
+	bag->next_shape_index = KL_SHAPE_BAG_SIZE;
 }
 
 kl_shape_type peek_next_piece(kl_shape_bag *bag)
 {
-	if (bag->next_shape_index == KL_SHAPE_COUNT)
+	if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
 	{
 		uint8_t i;
 		bag->next_shape_index = 0;
-		for (i = 0; i < KL_SHAPE_COUNT; ++i)
+		for (i = 0; i < KL_SHAPE_BAG_SIZE; ++i)
 		{
-			bag->next_shapes[i] = i;
+			bag->next_shapes[i] = (i % KL_SHAPE_COUNT);
 		}
 		// Shuffle the array
-		for (i = KL_SHAPE_COUNT - 1; i > 0; --i)
+		for (i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
 		{
 			uint8_t j = get_random_u8(i);
 			kl_shape_type temp = bag->next_shapes[i];
