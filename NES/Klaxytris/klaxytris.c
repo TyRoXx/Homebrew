@@ -603,7 +603,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			}
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
-			visible->level = 1;
+			visible->level = 0;
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
