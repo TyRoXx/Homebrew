@@ -834,9 +834,17 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 				{
 					if (pad & PAD_DOWN)
 					{
-						if (try_move(visible, 0, 1))
+						if (pad & (PAD_LEFT | PAD_RIGHT))
 						{
-							push_down_distance++;
+							if (try_move(visible, 0, 1))
+							{
+								push_down_distance++;
+							}
+						}
+						else
+						{
+							fall_one_line(visible);
+							next_auto_fall_time = 0;
 						}
 					}
 					if (pad & PAD_LEFT)
