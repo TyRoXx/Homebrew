@@ -490,9 +490,9 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 	rotate_shape(&visible->falling_piece.shape, &rotated, rotate_left);
 	test_piece.shape = rotated;
 
-	for (kick_index = 0; kick_index < 8; ++kick_index)
+	for (kick_index = 0; kick_index < 11; ++kick_index)
 	{
-		// AI generated wall kick tests
+		// AI generated wall kick tests, manually enhanced
 		switch (kick_index)
 		{
 		case 0:
@@ -523,9 +523,21 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 			kick_dx = -1;
 			kick_dy = 1;
 			break;
-		default:
+		case 7:
 			kick_dx = 1;
 			kick_dy = 1;
+			break;
+		case 8:
+			kick_dx = 0;
+			kick_dy = 2;
+			break;
+		case 9:
+			kick_dx = -1;
+			kick_dy = 2;
+			break;
+		case 10:
+			kick_dx = 1;
+			kick_dy = 2;
 			break;
 		}
 
