@@ -33,7 +33,7 @@
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
 #define KL_MESSAGE_POSITION_X 10
 #define KL_MESSAGE_POSITION_Y 2
-#define KL_HIGH_SCORE_POSITION_X 11
+#define KL_HIGH_SCORE_POSITION_X 10
 #define KL_HIGH_SCORE_POSITION_Y 5
 #define KL_NEXT_PIECE_SCREEN_POSITION_X 25
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
@@ -41,6 +41,8 @@
 #define KL_STATISTICS_SCREEN_POSITION_Y 6
 #define KL_LEVEL_SCREEN_POSITION_X 22
 #define KL_LEVEL_SCREEN_POSITION_Y 1
+#define KL_SETTINGS_SCREEN_POSITION_X 10
+#define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
 #define KL_PIECES_PER_LEVEL 15
 #define KL_SHAPE_COUNT 7
@@ -118,12 +120,19 @@ typedef struct
 	uint8_t level;
 } kl_highscore_entry;
 
+typedef enum
+{
+	KL_SETTING_RNG_RANDOM,
+	KL_SETTING_RNG_FAIR
+} kl_setting_rng;
+
 kl_shape_bag shape_bag;
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
 bool is_start_pressed = false;
+bool is_select_pressed = false;
 bool is_paused = false;
 bool is_moving_manually = false;
 uint8_t push_down_distance = 0;
@@ -145,6 +154,9 @@ kl_shape piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
 bool has_printed_high_score = false;
+kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
+bool has_printed_rng_setting = false;
+kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
@@ -452,29 +464,42 @@ kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
 
 kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
-	if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
+	switch (current_rng_setting)
 	{
-		uint8_t i;
-		bag->next_shape_index = 0;
-		for (i = 0; i < KL_SHAPE_BAG_EVEN_SECTION; ++i)
+	case KL_SETTING_RNG_RANDOM:
+		if (bag->next_shape_index >= 1)
 		{
-			bag->next_shapes[i] = (i % KL_SHAPE_COUNT);
+			bag->next_shapes[0] = get_random_u8(KL_SHAPE_COUNT - 1);
+			bag->next_shape_index = 0;
 		}
-		// add some unpredictable shapes
-		for (i = KL_SHAPE_BAG_EVEN_SECTION; i < (KL_SHAPE_BAG_SIZE - 1); ++i)
+		break;
+
+	case KL_SETTING_RNG_FAIR:
+		if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
 		{
-			bag->next_shapes[i] = get_random_u8(KL_SHAPE_COUNT - 1);
+			uint8_t i;
+			bag->next_shape_index = 0;
+			for (i = 0; i < KL_SHAPE_BAG_EVEN_SECTION; ++i)
+			{
+				bag->next_shapes[i] = (i % KL_SHAPE_COUNT);
+			}
+			// add some unpredictable shapes
+			for (i = KL_SHAPE_BAG_EVEN_SECTION; i < (KL_SHAPE_BAG_SIZE - 1); ++i)
+			{
+				bag->next_shapes[i] = get_random_u8(KL_SHAPE_COUNT - 1);
+			}
+			// try to lower variance a little bit
+			bag->next_shapes[KL_SHAPE_BAG_SIZE - 1] = choose_a_least_picked_shape(statistics);
+			// shuffle the array
+			for (i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
+			{
+				uint8_t j = get_random_u8(i);
+				kl_shape_type temp = bag->next_shapes[i];
+				bag->next_shapes[i] = bag->next_shapes[j];
+				bag->next_shapes[j] = temp;
+			}
 		}
-		// try to lower variance a little bit
-		bag->next_shapes[KL_SHAPE_BAG_SIZE - 1] = choose_a_least_picked_shape(statistics);
-		// shuffle the array
-		for (i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
-		{
-			uint8_t j = get_random_u8(i);
-			kl_shape_type temp = bag->next_shapes[i];
-			bag->next_shapes[i] = bag->next_shapes[j];
-			bag->next_shapes[j] = temp;
-		}
+		break;
 	}
 	return bag->next_shapes[bag->next_shape_index];
 }
@@ -727,10 +752,24 @@ kl_timespan calculate_auto_fall_interval(uint8_t level)
 	return interval;
 }
 
+void toggle_settings(void)
+{
+	current_rng_setting = !current_rng_setting;
+}
+
 void update_logic(kl_visible_state *visible, uint8_t pad)
 {
 	const bool was_start_pressed = is_start_pressed;
+	const bool was_select_pressed = is_select_pressed;
 	is_start_pressed = pad & PAD_START;
+	is_select_pressed = pad & PAD_SELECT;
+	if (visible->current_screen == KL_SCREEN_START)
+	{
+		if (!was_select_pressed && is_select_pressed)
+		{
+			toggle_settings();
+		}
+	}
 	switch (visible->current_screen)
 	{
 	case KL_SCREEN_START:
@@ -1050,10 +1089,51 @@ void erase_high_score(void)
 	}
 }
 
+void print_settings(void)
+{
+	uint8_t *payload;
+	if (has_printed_rng_setting && (last_printed_rng_setting == current_rng_setting))
+	{
+		return;
+	}
+	has_printed_rng_setting = true;
+	last_printed_rng_setting = current_rng_setting;
+	payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
+	payload[0] = 'R';
+	payload[1] = 'N';
+	payload[2] = 'G';
+	payload[3] = ':';
+	payload[4] = ' ';
+	switch (current_rng_setting)
+	{
+	case KL_SETTING_RNG_RANDOM:
+		memcpy(&payload[5], "Random", 6);
+		break;
+	case KL_SETTING_RNG_FAIR:
+		memcpy(&payload[5], "Fair  ", 6);
+		break;
+	}
+	wait_for_vram_update();
+}
+
+void erase_settings(void)
+{
+	uint8_t *payload;
+	if (!has_printed_rng_setting)
+	{
+		return;
+	}
+	has_printed_rng_setting = false;
+	payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
+	memcpy(payload, "           ", 11);
+	wait_for_vram_update();
+}
+
 void print_start_screen(void)
 {
 	print_message(KL_MESSAGE_START);
 	print_high_score();
+	print_settings();
 }
 
 void print_game_over(void)
@@ -1212,6 +1292,7 @@ void print_game_screen(void)
 		break;
 	}
 	erase_high_score();
+	erase_settings();
 	print_score(game_state_snapshot_for_printing.score);
 	print_level(game_state_snapshot_for_printing.level);
 	print_field(&game_state_snapshot_for_printing);
