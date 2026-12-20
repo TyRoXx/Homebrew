@@ -37,6 +37,8 @@
 #define KL_HIGH_SCORE_POSITION_Y 5
 #define KL_NEXT_PIECE_SCREEN_POSITION_X 25
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
+#define KL_STATISTICS_SCREEN_POSITION_X 1
+#define KL_STATISTICS_SCREEN_POSITION_Y 4
 #define KL_LEVEL_SCREEN_POSITION_X 22
 #define KL_LEVEL_SCREEN_POSITION_Y 1
 #define KL_MAX_LEVEL 255
@@ -78,12 +80,18 @@ typedef uint8_t kl_shape_type;
 
 typedef struct
 {
+	uint16_t pieces_spawned[KL_SHAPE_COUNT];
+} kl_statistics;
+
+typedef struct
+{
 	kl_screen current_screen;
 	kl_falling_piece falling_piece;
 	kl_field field;
 	uint16_t score;
 	kl_shape_type next_piece;
 	uint8_t level;
+	kl_statistics statistics;
 } kl_visible_state;
 
 typedef uint16_t kl_timespan;
@@ -115,7 +123,9 @@ kl_field field_including_falling_piece;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
 kl_shape_type last_next_piece_on_screen = 0xff;
-kl_shape next_piece_printing;
+bool has_printed_statistics_legend = false;
+kl_statistics last_statistics_on_screen;
+kl_shape piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
 uint32_t rng_state;
@@ -367,6 +377,19 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 	return false;
 }
 
+bool is_row_empty(const kl_shape *shape, uint8_t y)
+{
+	uint8_t x;
+	for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+	{
+		if (shape->cells[y * KL_MAX_PIECE_WIDTH + x])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 void select_next_piece(kl_visible_state *visible)
 {
 	visible->next_piece = get_random_u8(KL_SHAPE_COUNT - 1);
@@ -407,17 +430,18 @@ void spawn_piece(kl_visible_state *visible)
 {
 	uint8_t width, height;
 	kl_falling_piece new_piece;
-	create_shape(&new_piece.shape, game_state.next_piece);
+	visible->statistics.pieces_spawned[visible->next_piece]++;
+	create_shape(&new_piece.shape, visible->next_piece);
 	get_shape_dimensions(&new_piece.shape, &width, &height);
 	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2);
 	new_piece.y = KL_FIELD_INVISIBLE_ROWS - height;
 	select_next_piece(visible);
-	if (has_collision(&game_state.field, &new_piece))
+	if (has_collision(&visible->field, &new_piece))
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
-		if (game_state.score > load_high_score())
+		if (visible->score > load_high_score())
 		{
-			save_high_score(game_state.score);
+			save_high_score(visible->score);
 		}
 		return;
 	}
@@ -605,6 +629,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
 			visible->level = 0;
+			memfill(&visible->statistics, 0, sizeof(visible->statistics));
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
@@ -948,24 +973,83 @@ void print_field(kl_visible_state *visible)
 	last_field_on_screen = field_including_falling_piece;
 }
 
+void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
+{
+	uint8_t x, y, outputY = 0;
+	create_shape(&piece_printing, shape);
+	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	{
+		uint8_t *payload;
+		// skip the first (empty) row of the line shape
+		if (is_row_empty(&piece_printing, y))
+		{
+			continue;
+		}
+		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
+		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		{
+			payload[x] = piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_TILE_BLOCK : ' ';
+		}
+		wait_for_vram_update();
+		++outputY;
+	}
+	// Clear the remaining rows of the piece area to ensure no leftover blocks are displayed.
+	for (; outputY < KL_MAX_PIECE_HEIGHT; ++outputY)
+	{
+		uint8_t *payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
+		memfill(payload, ' ', KL_MAX_PIECE_WIDTH);
+		wait_for_vram_update();
+	}
+}
+
 void print_next_piece(void)
 {
-	uint8_t x, y;
 	if (game_state_snapshot_for_printing.next_piece == last_next_piece_on_screen)
 	{
 		return;
 	}
 	last_next_piece_on_screen = game_state_snapshot_for_printing.next_piece;
-	create_shape(&next_piece_printing, last_next_piece_on_screen);
-	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
+	print_piece(KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y, last_next_piece_on_screen);
+}
+
+void print_statistics_legend(void)
+{
+	uint8_t i;
+	if (has_printed_statistics_legend)
 	{
-		uint8_t *payload;
-		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y + y);
-		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
+		return;
+	}
+	has_printed_statistics_legend = true;
+	for (i = 0; i < KL_SHAPE_COUNT; ++i)
+	{
+		print_piece(KL_STATISTICS_SCREEN_POSITION_X, KL_STATISTICS_SCREEN_POSITION_Y + (i * 3), i);
+	}
+}
+
+void print_piece_count(uint8_t piece_type, uint16_t count)
+{
+	uint8_t *payload = write_vram_update_header_horizontally(3, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
+	memfill(payload, ' ', 3);
+	if (count > 999)
+	{
+		count = 999;
+	}
+	format_u16((char *)&payload[0], count);
+	wait_for_vram_update();
+}
+
+void print_statistics(void)
+{
+	uint8_t i;
+	print_statistics_legend();
+	for (i = 0; i < KL_SHAPE_COUNT; ++i)
+	{
+		if (game_state_snapshot_for_printing.statistics.pieces_spawned[i] == last_statistics_on_screen.pieces_spawned[i])
 		{
-			payload[x] = next_piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_TILE_BLOCK : ' ';
+			continue;
 		}
-		wait_for_vram_update();
+		last_statistics_on_screen.pieces_spawned[i] = game_state_snapshot_for_printing.statistics.pieces_spawned[i];
+		print_piece_count(i, game_state_snapshot_for_printing.statistics.pieces_spawned[i]);
 	}
 }
 
@@ -996,6 +1080,7 @@ void print_game_screen(void)
 	print_field(&game_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
+	print_statistics();
 }
 
 void main(void)
@@ -1004,6 +1089,7 @@ void main(void)
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
+	memfill(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
 	while (1)
 	{
 		game_state_snapshot_for_printing = game_state;
