@@ -41,6 +41,7 @@
 #define KL_LEVEL_SCREEN_POSITION_Y 1
 #define KL_MAX_LEVEL 255
 #define KL_PIECES_PER_LEVEL 10
+#define KL_SHAPE_COUNT 7
 
 typedef bool kl_field_cell;
 typedef struct
@@ -368,7 +369,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 
 void select_next_piece(kl_visible_state *visible)
 {
-	visible->next_piece = get_random_u8(6);
+	visible->next_piece = get_random_u8(KL_SHAPE_COUNT - 1);
 }
 
 void create_shape(kl_shape *shape, kl_shape_type type)
