@@ -111,6 +111,12 @@ typedef struct
 	uint8_t next_shape_index;
 } kl_shape_bag;
 
+typedef struct
+{
+	uint16_t score;
+	uint8_t level;
+} kl_highscore_entry;
+
 kl_shape_bag shape_bag;
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
@@ -147,6 +153,7 @@ uint8_t update_list_used = 0;
 // clang-format on
 uint16_t save_game_version;
 uint16_t saved_high_score;
+uint8_t saved_level;
 // clang-format off
 #pragma bss-name(pop)
 // clang-format on
@@ -245,21 +252,31 @@ bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 	return row1->cells == row2->cells;
 }
 
-uint16_t load_high_score(void)
+void load_high_score(kl_highscore_entry *loaded)
 {
 	switch (save_game_version)
 	{
 	case 0:
-		return saved_high_score;
+		loaded->score = saved_high_score;
+		// unknown
+		loaded->level = 0;
+		return;
+	case 1:
+		loaded->score = saved_high_score;
+		loaded->level = saved_level;
+		return;
 	default:
-		return 0;
+		loaded->score = 0;
+		loaded->level = 0;
+		return;
 	}
 }
 
-void save_high_score(uint16_t high_score)
+void save_high_score(uint16_t high_score, uint8_t level)
 {
-	save_game_version = 0;
+	save_game_version = 1;
 	saved_high_score = high_score;
+	saved_level = level;
 }
 
 void seed_rng_from_frame_counter(void)
@@ -471,6 +488,7 @@ void spawn_piece(kl_visible_state *visible)
 {
 	uint8_t width, height;
 	kl_falling_piece new_piece;
+	kl_highscore_entry highscore;
 	visible->statistics.pieces_spawned[visible->next_piece]++;
 	create_shape(&new_piece.shape, visible->next_piece);
 	get_shape_dimensions(&new_piece.shape, &width, &height);
@@ -480,9 +498,10 @@ void spawn_piece(kl_visible_state *visible)
 	if (has_collision(&visible->field, &new_piece))
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
-		if (visible->score > load_high_score())
+		load_high_score(&highscore);
+		if ((visible->score > highscore.score) || (visible->score == highscore.score && visible->level < highscore.level))
 		{
-			save_high_score(visible->score);
+			save_high_score(visible->score, visible->level);
 		}
 		return;
 	}
@@ -938,10 +957,12 @@ void print_message(kl_message message)
 void print_high_score(void)
 {
 	uint8_t *payload;
+	kl_highscore_entry highscore;
 	if (has_printed_high_score)
 	{
 		return;
 	}
+	load_high_score(&highscore);
 	has_printed_high_score = true;
 	payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
 	payload[0] = 'H';
@@ -950,21 +971,36 @@ void print_high_score(void)
 	payload[3] = 'h';
 	payload[4] = ':';
 	memfill(&payload[5], ' ', 6);
-	format_u16((char *)&payload[6], load_high_score());
+	format_u16((char *)&payload[6], highscore.score);
+	wait_for_vram_update();
+
+	payload = write_vram_update_header_horizontally(10, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + 1);
+	payload[0] = 'L';
+	payload[1] = 'e';
+	payload[2] = 'v';
+	payload[3] = 'e';
+	payload[4] = 'l';
+	payload[5] = ':';
+	memfill(&payload[6], ' ', 4);
+	format_u16((char *)&payload[7], highscore.level);
 	wait_for_vram_update();
 }
 
 void erase_high_score(void)
 {
 	uint8_t *payload;
+	uint8_t i;
 	if (!has_printed_high_score)
 	{
 		return;
 	}
 	has_printed_high_score = false;
-	payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
-	memcpy(payload, "           ", 11);
-	wait_for_vram_update();
+	for (i = 0; i < 2; ++i)
+	{
+		payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + i);
+		memcpy(payload, "           ", 11);
+		wait_for_vram_update();
+	}
 }
 
 void print_start_screen(void)
