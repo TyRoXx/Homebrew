@@ -142,7 +142,6 @@ kl_statistics last_statistics_on_screen;
 kl_shape piece_printing;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
-uint32_t rng_state;
 bool has_printed_high_score = false;
 
 uint8_t update_list[100];
@@ -281,14 +280,20 @@ void save_high_score(uint16_t high_score, uint8_t level)
 
 void seed_rng_from_frame_counter(void)
 {
-	rng_state = frame_counter;
+	set_rand(frame_counter);
 }
 
 uint8_t get_random_u8(uint8_t max)
 {
-	// AI generated RNG
-	rng_state = rng_state * 1664525 + 1013904223;
-	return (uint8_t)(rng_state % (max + 1));
+	// use rejection sampling to avoid modulo bias
+	uint16_t range = (uint16_t)max + 1;
+	uint16_t limit = 256 - (256 % range);
+	uint8_t value;
+	do
+	{
+		value = rand8();
+	} while (value >= limit);
+	return (uint8_t)(value % range);
 }
 
 bool is_update_list_full(void)
