@@ -735,11 +735,11 @@ uint16_t calculate_push_down_score(uint8_t push_down_distance)
 	return push_down_distance / 4;
 }
 
-void fall_one_line(kl_visible_state *visible)
+bool fall_one_line(kl_visible_state *visible)
 {
 	if (try_move(visible, 0, 1))
 	{
-		return;
+		return true;
 	}
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	visible->score += calculate_push_down_score(push_down_distance);
@@ -755,6 +755,7 @@ void fall_one_line(kl_visible_state *visible)
 			visible->level++;
 		}
 	}
+	return false;
 }
 
 kl_timespan calculate_auto_fall_interval(uint8_t level)
@@ -858,8 +859,11 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 						}
 						else
 						{
-							fall_one_line(visible);
-							next_auto_fall_time = 0;
+							if (fall_one_line(visible))
+							{
+								push_down_distance++;
+								next_auto_fall_time = 0;
+							}
 						}
 					}
 					if (pad & PAD_LEFT)
