@@ -213,9 +213,10 @@ static const kl_shape z_shape = {
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
 
-void get_shape_dimensions(const kl_shape *shape, uint8_t *width, uint8_t *height)
+void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *width, uint8_t *height)
 {
 	uint8_t x, y;
+	*first_non_empty_row = KL_MAX_PIECE_HEIGHT;
 	*width = 0;
 	*height = 0;
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
@@ -232,6 +233,10 @@ void get_shape_dimensions(const kl_shape *shape, uint8_t *width, uint8_t *height
 				{
 					*height = y + 1;
 				}
+				if (y < *first_non_empty_row)
+				{
+					*first_non_empty_row = y;
+				}
 			}
 		}
 	}
@@ -241,8 +246,9 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 	uint8_t x, y;
 	uint8_t actual_width = 0, actual_height = 0;
 	uint8_t relevant_size;
+	uint8_t first_non_empty_row = 0;
 	memfill(rotated->cells, 0, sizeof(rotated->cells));
-	get_shape_dimensions(src, &actual_width, &actual_height);
+	get_shape_dimensions(src, &first_non_empty_row, &actual_width, &actual_height);
 	relevant_size = actual_width > actual_height ? actual_width : actual_height;
 	for (y = 0; y < relevant_size; ++y)
 	{
@@ -548,16 +554,25 @@ void create_shape(kl_shape *shape, kl_shape_type type)
 
 void spawn_piece(kl_visible_state *visible)
 {
+	int8_t y;
+	uint8_t first_non_empty_row;
 	uint8_t width, height;
 	kl_falling_piece new_piece;
 	kl_highscore_entry highscore;
 	visible->statistics.pieces_spawned[visible->next_piece]++;
 	create_shape(&new_piece.shape, visible->next_piece);
-	get_shape_dimensions(&new_piece.shape, &width, &height);
+	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &width, &height);
 	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2);
-	new_piece.y = KL_FIELD_INVISIBLE_ROWS - height;
-	select_next_piece(visible);
-	if (has_collision(&visible->field, &new_piece))
+	for (y = KL_FIELD_INVISIBLE_ROWS; y >= 0; --y)
+	{
+		new_piece.y = y - first_non_empty_row;
+		select_next_piece(visible);
+		if (!has_collision(&visible->field, &new_piece))
+		{
+			break;
+		}
+	}
+	if (y < 0)
 	{
 		visible->current_screen = KL_SCREEN_GAME_OVER;
 		load_high_score(&highscore);
