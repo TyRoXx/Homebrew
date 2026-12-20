@@ -517,15 +517,15 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 			break;
 		case 5:
 			kick_dx = 0;
-			kick_dy = -1;
+			kick_dy = 1;
 			break;
 		case 6:
 			kick_dx = -1;
-			kick_dy = -1;
+			kick_dy = 1;
 			break;
 		default:
 			kick_dx = 1;
-			kick_dy = -1;
+			kick_dy = 1;
 			break;
 		}
 
