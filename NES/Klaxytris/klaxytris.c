@@ -162,7 +162,7 @@ static const kl_shape t_shape = {
 	 0, 0, 0, 0}};
 
 static const kl_shape j_shape = {
-	{0, 1, 0, 0,
+	{1, 0, 0, 0,
 	 1, 1, 1, 0,
 	 0, 0, 0, 0,
 	 0, 0, 0, 0}};
