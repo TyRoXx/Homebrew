@@ -44,7 +44,8 @@
 #define KL_MAX_LEVEL 255
 #define KL_PIECES_PER_LEVEL 15
 #define KL_SHAPE_COUNT 7
-#define KL_SHAPE_BAG_SIZE (KL_SHAPE_COUNT * 3)
+#define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
+#define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 3)
 
 typedef bool kl_field_cell;
 typedef struct
@@ -432,9 +433,13 @@ kl_shape_type peek_next_piece(kl_shape_bag *bag)
 	{
 		uint8_t i;
 		bag->next_shape_index = 0;
-		for (i = 0; i < KL_SHAPE_BAG_SIZE; ++i)
+		for (i = 0; i < KL_SHAPE_BAG_EVEN_SECTION; ++i)
 		{
 			bag->next_shapes[i] = (i % KL_SHAPE_COUNT);
+		}
+		for (i = KL_SHAPE_BAG_EVEN_SECTION; i < KL_SHAPE_BAG_SIZE; ++i)
+		{
+			bag->next_shapes[i] = get_random_u8(KL_SHAPE_COUNT - 1);
 		}
 		// Shuffle the array
 		for (i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
