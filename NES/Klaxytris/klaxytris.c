@@ -91,13 +91,16 @@ typedef enum
 {
 	KL_MESSAGE_NONE,
 	KL_MESSAGE_START,
-	KL_MESSAGE_GAME_OVER
+	KL_MESSAGE_GAME_OVER,
+	KL_MESSAGE_PAUSED
 } kl_message;
 
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
 kl_timespan frame_counter = 0;
 kl_timespan next_auto_fall_time = 0;
+bool is_start_pressed = false;
+bool is_paused = false;
 bool is_moving_manually = false;
 kl_timespan next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
 uint8_t current_manual_move_duration = 0;
@@ -585,11 +588,13 @@ kl_timespan calculate_auto_fall_interval(uint8_t level)
 
 void update_logic(kl_visible_state *visible, uint8_t pad)
 {
+	const bool was_start_pressed = is_start_pressed;
+	is_start_pressed = pad & PAD_START;
 	switch (visible->current_screen)
 	{
 	case KL_SCREEN_START:
 	case KL_SCREEN_GAME_OVER:
-		if ((pad & PAD_START) || (pad & PAD_A))
+		if (is_start_pressed || (pad & PAD_A))
 		{
 			if (!has_seeded_rng)
 			{
@@ -602,6 +607,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
+			is_paused = false;
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
 			select_next_piece(visible);
 			spawn_piece(visible);
@@ -610,6 +616,19 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 	case KL_SCREEN_GAME:
 	{
 		const kl_timespan delta = 1;
+		if (is_paused)
+		{
+			if (!was_start_pressed && is_start_pressed)
+			{
+				is_paused = false;
+			}
+			return;
+		}
+		if (!was_start_pressed && is_start_pressed)
+		{
+			is_paused = true;
+			return;
+		}
 		next_auto_fall_time += delta;
 		if (is_moving_manually)
 		{
@@ -829,6 +848,9 @@ void print_message(kl_message message)
 	case KL_MESSAGE_GAME_OVER:
 		memcpy(payload, " Game Over ", 11);
 		break;
+	case KL_MESSAGE_PAUSED:
+		memcpy(payload, "  Paused   ", 11);
+		break;
 	}
 	wait_for_vram_update();
 }
@@ -957,7 +979,14 @@ void print_game_screen(void)
 		print_game_over();
 		break;
 	case KL_SCREEN_GAME:
-		erase_message();
+		if (is_paused)
+		{
+			print_message(KL_MESSAGE_PAUSED);
+		}
+		else
+		{
+			erase_message();
+		}
 		break;
 	}
 	erase_high_score();
