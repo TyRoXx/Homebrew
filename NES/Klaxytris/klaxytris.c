@@ -48,6 +48,7 @@
 #define KL_SHAPE_COUNT 7
 #define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
 #define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 4)
+#define KL_SETTING_RNG_COUNT 3
 
 typedef bool kl_field_cell;
 typedef struct
@@ -123,7 +124,8 @@ typedef struct
 typedef enum
 {
 	KL_SETTING_RNG_RANDOM,
-	KL_SETTING_RNG_FAIR
+	KL_SETTING_RNG_FAIR,
+	KL_SETTING_RNG_BAD
 } kl_setting_rng;
 
 kl_shape_bag shape_bag;
@@ -519,6 +521,20 @@ kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics
 			}
 		}
 		break;
+
+	case KL_SETTING_RNG_BAD:
+		if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
+		{
+			const uint8_t series = 2 + get_random_u8(KL_SHAPE_BAG_SIZE - 2);
+			const uint8_t shape = get_random_u8(KL_SHAPE_COUNT - 1);
+			uint8_t i;
+			bag->next_shape_index = KL_SHAPE_BAG_SIZE - series;
+			for (i = bag->next_shape_index; i < KL_SHAPE_BAG_SIZE; ++i)
+			{
+				bag->next_shapes[i] = shape;
+			}
+		}
+		break;
 	}
 	return bag->next_shapes[bag->next_shape_index];
 }
@@ -783,7 +799,7 @@ kl_timespan calculate_auto_fall_interval(uint8_t level)
 
 void toggle_settings(void)
 {
-	current_rng_setting = !current_rng_setting;
+	current_rng_setting = (current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
 void update_logic(kl_visible_state *visible, uint8_t pad)
@@ -1151,6 +1167,9 @@ void print_settings(void)
 		break;
 	case KL_SETTING_RNG_FAIR:
 		memcpy(&payload[5], "Fair  ", 6);
+		break;
+	case KL_SETTING_RNG_BAD:
+		memcpy(&payload[5], "Bad   ", 6);
 		break;
 	}
 	wait_for_vram_update();
