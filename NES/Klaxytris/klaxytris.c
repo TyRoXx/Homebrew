@@ -142,6 +142,7 @@ bool is_rotate_left_button_down = false;
 bool is_rotate_right_button_down = false;
 uint8_t previous_pad_state = 0;
 bool has_seeded_rng = false;
+static uint32_t rng_state;
 uint16_t last_score_printed;
 uint8_t last_level_printed;
 kl_field field_including_falling_piece;
@@ -300,7 +301,19 @@ void save_high_score(uint16_t high_score, uint8_t level)
 
 void seed_rng_from_frame_counter(void)
 {
-	set_rand(frame_counter);
+	rng_state = 0x9e3779b9UL ^ frame_counter;
+}
+
+static uint8_t next_random_u8(void)
+{
+	// AI generated Xorshift RNG as a replacement for the terrible rand8() function
+	uint32_t value = rng_state;
+	value ^= value << 13;
+	value ^= value >> 17;
+	value ^= value << 5;
+	rng_state = value;
+	value *= 0x9e3779bbUL;
+	return (uint8_t)(value >> 24);
 }
 
 uint8_t get_random_u8(uint8_t max)
@@ -311,7 +324,7 @@ uint8_t get_random_u8(uint8_t max)
 	uint8_t value;
 	do
 	{
-		value = rand8();
+		value = next_random_u8();
 	} while (value >= limit);
 	return (uint8_t)(value % range);
 }
