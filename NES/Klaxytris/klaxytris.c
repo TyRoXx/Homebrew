@@ -284,6 +284,7 @@ void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, u
 		}
 	}
 }
+
 void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 {
 	uint8_t x, y;
