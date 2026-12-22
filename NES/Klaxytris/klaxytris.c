@@ -36,6 +36,11 @@
 #define KL_MAX_PIECE_HEIGHT 4
 #define KL_SCORE_PER_LINE 10
 #define KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE 13
+// Reserve the rest of NTSC vblank for OAM DMA, a palette update, and NMI overhead.
+#define KL_VRAM_UPDATE_CYCLE_BUDGET 1100
+// Upper bounds for a sequential update, including possible page crossings.
+#define KL_VRAM_UPDATE_BASE_CYCLES 80
+#define KL_VRAM_UPDATE_BYTE_CYCLES 17
 #define KL_MESSAGE_POSITION_X 10
 #define KL_MESSAGE_POSITION_Y 2
 #define KL_HIGH_SCORE_POSITION_X 10
@@ -203,6 +208,7 @@ kl_block_color_scheme last_configured_block_colors;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
+uint16_t update_list_cycles = 0;
 
 // clang-format off
 #pragma bss-name(push, "SAVE_RAM")
@@ -383,13 +389,16 @@ uint8_t get_random_u8(uint8_t max)
 bool is_update_list_full(void)
 {
 	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
-	return (update_list_used + max_update_size + 1) > sizeof(update_list);
+	const uint16_t max_update_cycles = KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
+	return (update_list_used + max_update_size + 1) > sizeof(update_list) ||
+		   (update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
 }
 
 uint8_t *allocate_vram_update(uint8_t payload_size)
 {
 	uint8_t *update = update_list + update_list_used;
 	update_list_used += 3 + payload_size;
+	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
 	update[2] = payload_size;
 	update[3 + payload_size] = NT_UPD_EOF;
 	return update;
@@ -1045,6 +1054,7 @@ void flush_vram_update_list(void)
 	set_vram_update(NULL);
 	update_list[0] = NT_UPD_EOF;
 	update_list_used = 0;
+	update_list_cycles = 0;
 	++frame_counter;
 	handle_input();
 }
