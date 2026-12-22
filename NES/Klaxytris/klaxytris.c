@@ -69,6 +69,8 @@ typedef struct
 {
 	// kl_designed_field_cells, bit packed (2 bits each)
 	uint8_t cells[(KL_FIELD_WIDTH + 3) / 4];
+	// make sizeof(kl_field_row) a power of two for faster accesses to rows in kl_field
+	uint8_t alignment_padding;
 } kl_field_row;
 
 typedef struct
