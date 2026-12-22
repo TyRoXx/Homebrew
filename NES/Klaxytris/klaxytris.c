@@ -525,7 +525,12 @@ kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics
 	case KL_SETTING_RNG_BAD:
 		if (bag->next_shape_index == KL_SHAPE_BAG_SIZE)
 		{
-			const uint8_t series = 2 + get_random_u8(KL_SHAPE_BAG_SIZE - 2);
+			const uint8_t max = KL_SHAPE_BAG_SIZE - 1;
+			const uint8_t random = get_random_u8(max);
+			// most of the time the shape repeats, but not always
+			const uint8_t min_series = 1;
+			// make longer series less likely so that it won't be too boring
+			const uint8_t series = min_series + (random * random / max);
 			const uint8_t shape = get_random_u8(KL_SHAPE_COUNT - 1);
 			uint8_t i;
 			bag->next_shape_index = KL_SHAPE_BAG_SIZE - series;
