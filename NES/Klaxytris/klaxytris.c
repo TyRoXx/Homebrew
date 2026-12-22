@@ -5,10 +5,12 @@
 #include <stdbool.h>
 #include <stdlib.h>
 
-#define BLACK 0x0f
-#define DK_GY 0x00
-#define LT_GY 0x10
-#define WHITE 0x30
+#define COLOR_DK_GY 0x00
+#define COLOR_BLUE 0x02
+#define COLOR_RED 0x05
+#define COLOR_BLACK 0x0f
+#define COLOR_LT_GY 0x10
+#define COLOR_WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
 #define KL_TILE_BLOCK 0x80
@@ -20,6 +22,8 @@
 #define KL_TILE_CORNER_TOP_LEFT 0x86
 #define KL_TILE_CORNER_TOP_RIGHT 0x87
 #define KL_TILE_BORDER_HORIZONTAL_TOP 0x88
+#define KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET 0x03C0
+#define KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH 8
 #define KL_FIELD_WIDTH 10
 #define KL_FIELD_INVISIBLE_ROWS 4
 #define KL_FIELD_HEIGHT (23 + KL_FIELD_INVISIBLE_ROWS)
@@ -49,6 +53,8 @@
 #define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
 #define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 4)
 #define KL_SETTING_RNG_COUNT 3
+#define KL_SCREEN_WIDTH_IN_TILES 32
+#define KL_SCREEN_HEIGHT_IN_TILES 30
 
 typedef bool kl_field_cell;
 typedef struct
@@ -128,6 +134,12 @@ typedef enum
 	KL_SETTING_RNG_BAD
 } kl_setting_rng;
 
+typedef enum
+{
+	KL_PALETTE_TEXT,
+	KL_PALETTE_BLOCKS
+} kl_palette;
+
 kl_shape_bag shape_bag;
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
@@ -160,6 +172,7 @@ bool has_printed_high_score = false;
 kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
 bool has_printed_rng_setting = false;
 kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
+kl_screen last_configured_bg_palette;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
@@ -365,8 +378,8 @@ uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, ui
 }
 
 const uint8_t palette[] = {
-	BLACK, DK_GY, LT_GY, WHITE,
-	0, 0, 0, 0,
+	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
+	COLOR_BLACK, COLOR_DK_GY, COLOR_BLUE, COLOR_RED,
 	0, 0, 0, 0,
 	0, 0, 0, 0};
 
@@ -985,6 +998,75 @@ void wait_for_vram_update(void)
 	flush_vram_update_list();
 }
 
+uint16_t calculate_bg_palette_entry_address(uint8_t x, uint8_t y)
+{
+	const uint16_t row_offset = (uint16_t)y * KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH;
+	return (uint16_t)(NAMETABLE_A + KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET + row_offset + x);
+}
+
+typedef uint8_t kl_palette_entry;
+
+/// @brief Changes the palette entry for a 32x32 (4x4 tiles) region of the background.
+/// @param x The coordinate of the 32x32 region in the horizontal direction.
+/// @param y The coordinate of the 32x32 region in the vertical direction.
+/// @param entry The palette entry to set for the specified region. Contains four palette indices, 2 bits each. Use `make_bg_palette_entry` to create it.
+void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
+{
+	uint8_t *update = allocate_vram_update(1);
+	const uint16_t address = calculate_bg_palette_entry_address(x, y);
+	update[0] = NT_UPD_HORZ | (address >> 8);
+	update[1] = (address & 0xFF);
+	update[3] = entry;
+	wait_for_vram_update();
+}
+
+kl_palette_entry make_bg_palette_entry(kl_palette top_left, kl_palette top_right,
+									   kl_palette bottom_left, kl_palette bottom_right)
+{
+	return (top_left & 0x03) | ((top_right & 0x03) << 2) | ((bottom_left & 0x03) << 4) | ((bottom_right & 0x03) << 6);
+}
+
+kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
+{
+	static const uint8_t statistics_numbers_begin_x = (KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 2) / 2;
+	if (y <= 1)
+	{
+		return KL_PALETTE_TEXT;
+	}
+	if (x == statistics_numbers_begin_x)
+	{
+		return KL_PALETTE_TEXT;
+	}
+	return KL_PALETTE_BLOCKS;
+}
+
+void configure_bg_palette(void)
+{
+	uint8_t x, y;
+	if (last_configured_bg_palette == game_state_snapshot_for_printing.current_screen)
+	{
+		return;
+	}
+	last_configured_bg_palette = game_state_snapshot_for_printing.current_screen;
+	for (y = 0; y < (KL_SCREEN_HEIGHT_IN_TILES + 3) / 4; ++y)
+	{
+		for (x = 0; x < (KL_SCREEN_WIDTH_IN_TILES + 3) / 4; ++x)
+		{
+			switch (last_configured_bg_palette)
+			{
+			case KL_SCREEN_START:
+				set_bg_palette_entry(x, y, make_bg_palette_entry(0, 0, 0, 0));
+				break;
+
+			case KL_SCREEN_GAME:
+			case KL_SCREEN_GAME_OVER:
+				set_bg_palette_entry(x, y, make_bg_palette_entry(get_bg_palette_for_16x16_region_in_game(x * 2, y * 2), get_bg_palette_for_16x16_region_in_game(x * 2 + 1, y * 2), get_bg_palette_for_16x16_region_in_game(x * 2, y * 2 + 1), get_bg_palette_for_16x16_region_in_game(x * 2 + 1, y * 2 + 1)));
+				break;
+			}
+		}
+	}
+}
+
 void print_score(uint16_t score)
 {
 	uint8_t *payload;
@@ -1309,11 +1391,11 @@ void print_statistics_legend(void)
 
 void print_piece_count(uint8_t piece_type, uint16_t count)
 {
-	uint8_t *payload = write_vram_update_header_horizontally(3, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
-	memfill(payload, ' ', 3);
-	if (count > 999)
+	uint8_t *payload = write_vram_update_header_horizontally(2, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
+	memfill(payload, ' ', 2);
+	if (count > 99)
 	{
-		count = 999;
+		count = 99;
 	}
 	format_u16((char *)&payload[0], count);
 	wait_for_vram_update();
@@ -1372,9 +1454,11 @@ void main(void)
 	pal_bg(palette);
 	ppu_on_all();
 	memfill(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
+	set_bg_palette_entry(0, 2, make_bg_palette_entry(1, 1, 1, 1));
 	while (1)
 	{
 		game_state_snapshot_for_printing = game_state;
+		configure_bg_palette();
 		switch (game_state_snapshot_for_printing.current_screen)
 		{
 		case KL_SCREEN_START:
