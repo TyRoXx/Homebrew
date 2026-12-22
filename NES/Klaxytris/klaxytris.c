@@ -13,7 +13,7 @@
 #define COLOR_WHITE 0x30
 // there's some oddities in the palette code, black must be 0x0f, white must be 0x30
 
-#define KL_TILE_BLOCK 0x80
+#define KL_TILE_BLOCK_DESIGN_0 0x80
 #define KL_TILE_BORDER_VERTICAL_RIGHT 0x81
 #define KL_TILE_BORDER_VERTICAL_LEFT 0x85
 #define KL_TILE_BORDER_HORIZONTAL_BOTTOM 0x82
@@ -22,6 +22,7 @@
 #define KL_TILE_CORNER_TOP_LEFT 0x86
 #define KL_TILE_CORNER_TOP_RIGHT 0x87
 #define KL_TILE_BORDER_HORIZONTAL_TOP 0x88
+#define KL_TILE_BLOCK_DESIGN_1 0x89
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET 0x03C0
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH 8
 #define KL_FIELD_WIDTH 10
@@ -56,11 +57,18 @@
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
 
-typedef bool kl_field_cell;
+typedef bool kl_neutral_field_cell;
+
+#define KL_DESIGNED_FIELD_CELL_EMPTY 0
+#define KL_DESIGNED_FIELD_CELL_0 1
+#define KL_DESIGNED_FIELD_CELL_1 2
+
+typedef uint8_t kl_designed_field_cell;
+
 typedef struct
 {
-	// Each bit represents a cell in the row, 1 for filled, 0 for empty
-	uint16_t cells;
+	// kl_designed_field_cells, bit packed (2 bits each)
+	uint16_t cells[(KL_FIELD_WIDTH + 7) / 8];
 } kl_field_row;
 
 typedef struct
@@ -70,7 +78,7 @@ typedef struct
 
 typedef struct
 {
-	kl_field_cell cells[KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT];
+	kl_neutral_field_cell cells[KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT];
 } kl_shape;
 
 typedef struct
@@ -78,6 +86,8 @@ typedef struct
 	uint8_t x;
 	uint8_t y;
 	kl_shape shape;
+	// must not be EMPTY
+	kl_designed_field_cell design;
 } kl_falling_piece;
 
 typedef enum
@@ -172,6 +182,8 @@ kl_shape_type last_next_piece_on_screen = 0xff;
 bool has_printed_statistics_legend = false;
 kl_statistics last_statistics_on_screen;
 kl_shape piece_printing;
+kl_designed_field_cell piece_printing_design;
+uint8_t piece_printing_tile;
 uint8_t pieces_placed_on_current_level;
 kl_message last_message_printed = KL_MESSAGE_NONE;
 bool has_printed_high_score = false;
@@ -291,7 +303,15 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 
 bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 {
-	return row1->cells == row2->cells;
+	uint8_t i;
+	for (i = 0; i < (sizeof(row1->cells) / sizeof(row1->cells[0])); ++i)
+	{
+		if (row1->cells[i] != row2->cells[i])
+		{
+			return false;
+		}
+	}
+	return true;
 }
 
 void load_high_score(kl_highscore_entry *loaded)
@@ -417,24 +437,37 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
-kl_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
+kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 {
-	return (row->cells >> x) & 1;
+	return (row->cells[x / 8] >> ((x % 8) * 2)) & 0x03;
 }
 
-void write_row_cell(kl_field_row *row, uint8_t x, kl_field_cell value)
+void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
 {
-	row->cells = (row->cells & ~(1 << x)) | (value << x);
+	row->cells[x / 8] = (row->cells[x / 8] & ~(0x03 << ((x % 8) * 2))) | (value << ((x % 8) * 2));
 }
 
-kl_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
+kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
 	return read_row_cell(&field->rows[y], x);
 }
 
-void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_field_cell value)
+void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_designed_field_cell value)
 {
 	write_row_cell(&field->rows[y], x, value);
+}
+
+uint8_t get_tile_for_block_design(kl_designed_field_cell design)
+{
+	switch (design)
+	{
+	case KL_DESIGNED_FIELD_CELL_EMPTY:
+		return ' ';
+	case KL_DESIGNED_FIELD_CELL_0:
+		return KL_TILE_BLOCK_DESIGN_0;
+	case KL_DESIGNED_FIELD_CELL_1:
+		return KL_TILE_BLOCK_DESIGN_1;
+	}
 }
 
 bool has_collision(const kl_field *field, const kl_falling_piece *piece)
@@ -575,30 +608,37 @@ void select_next_piece(kl_visible_state *visible)
 	pop_next_piece(&shape_bag);
 }
 
-void create_shape(kl_shape *shape, kl_shape_type type)
+void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type type)
 {
 	switch (type)
 	{
 	case 0:
 		*shape = square_shape;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	case 1:
 		*shape = line_shape;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case 2:
 		*shape = t_shape;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	case 3:
 		*shape = l_shape;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case 4:
 		*shape = j_shape;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	case 5:
 		*shape = s_shape;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case 6:
 		*shape = z_shape;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	default:
 		// unreachable
@@ -614,7 +654,7 @@ void spawn_piece(kl_visible_state *visible)
 	kl_falling_piece new_piece;
 	kl_highscore_entry highscore;
 	visible->statistics.pieces_spawned[visible->next_piece]++;
-	create_shape(&new_piece.shape, visible->next_piece);
+	create_shape(&new_piece.shape, &new_piece.design, visible->next_piece);
 	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &width, &height);
 	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2);
 	for (y = KL_FIELD_INVISIBLE_ROWS; y >= 0; --y)
@@ -648,7 +688,7 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 		{
 			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
 			{
-				write_field_cell(field, piece->x + x, piece->y + y, 1);
+				write_field_cell(field, piece->x + x, piece->y + y, piece->design);
 			}
 		}
 	}
@@ -1051,8 +1091,7 @@ kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
 {
 	kl_block_color_scheme scheme;
 	scheme.color_2 = (level + 2) % 64;
-	// currently unused in the sprites
-	scheme.color_3 = 0;
+	scheme.color_3 = (level + 3) % 64;
 	return scheme;
 }
 
@@ -1339,7 +1378,7 @@ void update_field_including_falling_piece(kl_visible_state *visible)
 		{
 			if (visible->falling_piece.shape.cells[j * KL_MAX_PIECE_WIDTH + i])
 			{
-				write_row_cell(&field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, 1);
+				write_row_cell(&field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
 			}
 		}
 	}
@@ -1360,12 +1399,8 @@ void print_field(kl_visible_state *visible)
 		payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
 		for (i = 0; i < KL_FIELD_WIDTH; ++i)
 		{
-			bool has_block = false;
-			if (read_field_cell(&field_including_falling_piece, i, j))
-			{
-				has_block = true;
-			}
-			payload[i] = has_block ? KL_TILE_BLOCK : ' ';
+			const kl_designed_field_cell design = read_field_cell(&field_including_falling_piece, i, j);
+			payload[i] = get_tile_for_block_design(design);
 		}
 		wait_for_vram_update();
 	}
@@ -1375,7 +1410,8 @@ void print_field(kl_visible_state *visible)
 void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 {
 	uint8_t x, y, outputY = 0;
-	create_shape(&piece_printing, shape);
+	create_shape(&piece_printing, &piece_printing_design, shape);
+	piece_printing_tile = get_tile_for_block_design(piece_printing_design);
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		uint8_t *payload;
@@ -1387,7 +1423,7 @@ void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			payload[x] = piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? KL_TILE_BLOCK : ' ';
+			payload[x] = piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? piece_printing_tile : ' ';
 		}
 		wait_for_vram_update();
 		++outputY;
