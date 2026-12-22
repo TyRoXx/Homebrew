@@ -446,7 +446,9 @@ kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 
 void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
 {
-	row->cells[x / 4] = (row->cells[x / 4] & ~(0x03 << ((x % 4) * 2))) | (value << ((x % 4) * 2));
+	const uint8_t cell_index = x / 4;
+	const uint8_t bit_offset = (x % 4) * 2;
+	row->cells[cell_index] = (row->cells[cell_index] & ~(0x03 << bit_offset)) | (value << bit_offset);
 }
 
 kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
