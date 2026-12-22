@@ -1391,12 +1391,12 @@ bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_piece *b
 	return a->x == b->x && a->y == b->y && a->design == b->design && is_shape_equal(&a->shape, &b->shape);
 }
 
-void update_field_including_falling_piece(kl_visible_state *visible)
+bool update_field_including_falling_piece(kl_visible_state *visible)
 {
 	uint8_t i, j;
 	if (is_falling_piece_equal(&last_falling_piece_on_screen, &visible->falling_piece))
 	{
-		return;
+		return false;
 	}
 	last_falling_piece_on_screen = visible->falling_piece;
 	field_including_falling_piece = visible->field;
@@ -1411,13 +1411,17 @@ void update_field_including_falling_piece(kl_visible_state *visible)
 			}
 		}
 	}
+	return true;
 }
 
 void print_field(kl_visible_state *visible)
 {
 	uint8_t i;
 	int8_t j;
-	update_field_including_falling_piece(visible);
+	if (!update_field_including_falling_piece(visible))
+	{
+		return;
+	}
 	for (j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
 		uint8_t *payload;
