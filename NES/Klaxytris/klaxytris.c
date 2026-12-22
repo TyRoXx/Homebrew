@@ -80,7 +80,12 @@ typedef struct
 
 typedef struct
 {
-	kl_neutral_field_cell cells[KL_MAX_PIECE_WIDTH * KL_MAX_PIECE_HEIGHT];
+	kl_neutral_field_cell cells[KL_MAX_PIECE_WIDTH];
+} kl_piece_row;
+
+typedef struct
+{
+	kl_piece_row rows[KL_MAX_PIECE_HEIGHT];
 } kl_shape;
 
 typedef struct
@@ -210,46 +215,46 @@ uint8_t saved_level;
 // clang-format on
 
 static const kl_shape square_shape = {
-	{1, 1, 0, 0,
-	 1, 1, 0, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{1, 1, 0, 0}},
+	 {{1, 1, 0, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape line_shape = {
-	{0, 0, 0, 0,
-	 1, 1, 1, 1,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{0, 0, 0, 0}},
+	 {{1, 1, 1, 1}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape t_shape = {
-	{0, 1, 0, 0,
-	 1, 1, 1, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{0, 1, 0, 0}},
+	 {{1, 1, 1, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape j_shape = {
-	{1, 0, 0, 0,
-	 1, 1, 1, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{1, 0, 0, 0}},
+	 {{1, 1, 1, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape l_shape = {
-	{0, 0, 1, 0,
-	 1, 1, 1, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{0, 0, 1, 0}},
+	 {{1, 1, 1, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape s_shape = {
-	{0, 1, 1, 0,
-	 1, 1, 0, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{0, 1, 1, 0}},
+	 {{1, 1, 0, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 static const kl_shape z_shape = {
-	{1, 1, 0, 0,
-	 0, 1, 1, 0,
-	 0, 0, 0, 0,
-	 0, 0, 0, 0}};
+	{{{1, 1, 0, 0}},
+	 {{0, 1, 1, 0}},
+	 {{0, 0, 0, 0}},
+	 {{0, 0, 0, 0}}}};
 
 void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *width, uint8_t *height)
 {
@@ -261,7 +266,7 @@ void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, u
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			if (shape->cells[y * KL_MAX_PIECE_WIDTH + x])
+			if (shape->rows[y].cells[x])
 			{
 				if (x + 1 > *width)
 				{
@@ -285,7 +290,7 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 	uint8_t actual_width = 0, actual_height = 0;
 	uint8_t relevant_size;
 	uint8_t first_non_empty_row = 0;
-	memfill(rotated->cells, 0, sizeof(rotated->cells));
+	memfill(rotated->rows, 0, sizeof(rotated->rows));
 	get_shape_dimensions(src, &first_non_empty_row, &actual_width, &actual_height);
 	relevant_size = actual_width > actual_height ? actual_width : actual_height;
 	for (y = 0; y < relevant_size; ++y)
@@ -294,11 +299,11 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 		{
 			if (rotate_left)
 			{
-				rotated->cells[(actual_width - 1 - x) * KL_MAX_PIECE_HEIGHT + y] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+				rotated->rows[relevant_size - 1 - x].cells[y] = src->rows[y].cells[x];
 			}
 			else
 			{
-				rotated->cells[x * KL_MAX_PIECE_HEIGHT + (actual_height - 1 - y)] = src->cells[y * KL_MAX_PIECE_WIDTH + x];
+				rotated->rows[x].cells[relevant_size - 1 - y] = src->rows[y].cells[x];
 			}
 		}
 	}
@@ -482,7 +487,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
+			if (piece->shape.rows[y].cells[x])
 			{
 				field_x = piece->x + x;
 				field_y = piece->y + y;
@@ -505,7 +510,7 @@ bool is_row_empty(const kl_shape *shape, uint8_t y)
 	uint8_t x;
 	for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 	{
-		if (shape->cells[y * KL_MAX_PIECE_WIDTH + x])
+		if (shape->rows[y].cells[x])
 		{
 			return false;
 		}
@@ -691,7 +696,7 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 	{
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			if (piece->shape.cells[y * KL_MAX_PIECE_WIDTH + x])
+			if (piece->shape.rows[y].cells[x])
 			{
 				write_field_cell(field, piece->x + x, piece->y + y, piece->design);
 			}
@@ -1384,11 +1389,15 @@ void erase_message(void)
 bool is_shape_equal(const kl_shape *a, const kl_shape *b)
 {
 	uint8_t i;
-	for (i = 0; i < (sizeof(a->cells) / sizeof(a->cells[0])); ++i)
+	uint8_t j;
+	for (i = 0; i < (sizeof(a->rows) / sizeof(a->rows[0])); ++i)
 	{
-		if (a->cells[i] != b->cells[i])
+		for (j = 0; j < (sizeof(a->rows[i].cells) / sizeof(a->rows[i].cells[0])); ++j)
 		{
-			return false;
+			if (a->rows[i].cells[j] != b->rows[i].cells[j])
+			{
+				return false;
+			}
 		}
 	}
 	return true;
@@ -1413,7 +1422,7 @@ bool update_field_including_falling_piece(kl_visible_state *visible)
 	{
 		for (i = 0; i < KL_MAX_PIECE_WIDTH; ++i)
 		{
-			if (visible->falling_piece.shape.cells[j * KL_MAX_PIECE_WIDTH + i])
+			if (visible->falling_piece.shape.rows[j].cells[i])
 			{
 				write_row_cell(&field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
 			}
@@ -1464,7 +1473,7 @@ void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 		payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
 		for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			payload[x] = piece_printing.cells[y * KL_MAX_PIECE_WIDTH + x] ? piece_printing_tile : ' ';
+			payload[x] = piece_printing.rows[y].cells[x] ? piece_printing_tile : ' ';
 		}
 		wait_for_vram_update();
 		++outputY;
