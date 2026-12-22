@@ -54,7 +54,7 @@
 #define KL_SETTINGS_SCREEN_POSITION_X 10
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
-#define KL_PIECES_PER_LEVEL 15
+#define KL_INITIAL_PIECES_PER_LEVEL 15
 #define KL_SHAPE_COUNT 7
 #define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
 #define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 4)
@@ -861,7 +861,8 @@ bool fall_one_line(kl_visible_state *visible)
 	check_completed_lines(&visible->field, &visible->score);
 	spawn_piece(visible);
 	pieces_placed_on_current_level++;
-	if (pieces_placed_on_current_level >= KL_PIECES_PER_LEVEL)
+	// slow down level advance so that the game won't become too fast too quickly
+	if (pieces_placed_on_current_level >= (KL_INITIAL_PIECES_PER_LEVEL + visible->level * 2))
 	{
 		pieces_placed_on_current_level = 0;
 		if (visible->level < KL_MAX_LEVEL)
