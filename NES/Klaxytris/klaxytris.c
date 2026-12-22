@@ -1028,6 +1028,7 @@ void flush_vram_update_list(void)
 	{
 		set_vram_update(update_list);
 	}
+	gray_line();
 	ppu_wait_nmi();
 	set_vram_update(NULL);
 	update_list[0] = NT_UPD_EOF;
