@@ -227,8 +227,8 @@ static const kl_shape square_shape = {
 	 {{0, 0, 0, 0}}}};
 
 static const kl_shape line_shape = {
-	{{{0, 0, 0, 0}},
-	 {{1, 1, 1, 1}},
+	{{{1, 1, 1, 1}},
+	 {{0, 0, 0, 0}},
 	 {{0, 0, 0, 0}},
 	 {{0, 0, 0, 0}}}};
 
@@ -262,10 +262,15 @@ static const kl_shape z_shape = {
 	 {{0, 0, 0, 0}},
 	 {{0, 0, 0, 0}}}};
 
-void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *width, uint8_t *height)
+void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *first_non_empty_column, uint8_t *width, uint8_t *height)
 {
 	uint8_t x, y;
+	uint8_t min_x = KL_MAX_PIECE_WIDTH;
+	uint8_t max_x = 0;
+	uint8_t min_y = KL_MAX_PIECE_HEIGHT;
+	uint8_t max_y = 0;
 	*first_non_empty_row = KL_MAX_PIECE_HEIGHT;
+	*first_non_empty_column = KL_MAX_PIECE_WIDTH;
 	*width = 0;
 	*height = 0;
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
@@ -274,20 +279,31 @@ void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, u
 		{
 			if (shape->rows[y].cells[x])
 			{
-				if (x + 1 > *width)
+				if (x < min_x)
 				{
-					*width = x + 1;
+					min_x = x;
 				}
-				if (y + 1 > *height)
+				if (x > max_x)
 				{
-					*height = y + 1;
+					max_x = x;
 				}
-				if (y < *first_non_empty_row)
+				if (y < min_y)
 				{
-					*first_non_empty_row = y;
+					min_y = y;
+				}
+				if (y > max_y)
+				{
+					max_y = y;
 				}
 			}
 		}
+	}
+	if (min_x < KL_MAX_PIECE_WIDTH)
+	{
+		*width = max_x - min_x + 1;
+		*height = max_y - min_y + 1;
+		*first_non_empty_row = min_y;
+		*first_non_empty_column = min_x;
 	}
 }
 
@@ -297,23 +313,76 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 	uint8_t actual_width = 0, actual_height = 0;
 	uint8_t relevant_size;
 	uint8_t first_non_empty_row = 0;
+	uint8_t first_non_empty_column = 0;
+	uint8_t min_x = KL_MAX_PIECE_WIDTH;
+	uint8_t min_y = KL_MAX_PIECE_HEIGHT;
+	uint8_t target_x, target_y;
+
 	memfill(rotated->rows, 0, sizeof(rotated->rows));
-	get_shape_dimensions(src, &first_non_empty_row, &actual_width, &actual_height);
+	get_shape_dimensions(src, &first_non_empty_row, &first_non_empty_column, &actual_width, &actual_height);
 	relevant_size = actual_width > actual_height ? actual_width : actual_height;
-	for (y = 0; y < relevant_size; ++y)
+	for (y = 0; y < actual_height; ++y)
 	{
-		for (x = 0; x < relevant_size; ++x)
+		for (x = 0; x < actual_width; ++x)
 		{
-			if (rotate_left)
+			if (src->rows[first_non_empty_row + y].cells[first_non_empty_column + x])
 			{
-				rotated->rows[relevant_size - 1 - x].cells[y] = src->rows[y].cells[x];
-			}
-			else
-			{
-				rotated->rows[x].cells[relevant_size - 1 - y] = src->rows[y].cells[x];
+				if (rotate_left)
+				{
+					target_x = y;
+					target_y = relevant_size - 1 - x;
+				}
+				else
+				{
+					target_x = relevant_size - 1 - y;
+					target_y = x;
+				}
+				if (target_x < min_x)
+				{
+					min_x = target_x;
+				}
+				if (target_y < min_y)
+				{
+					min_y = target_y;
+				}
 			}
 		}
 	}
+	for (y = 0; y < actual_height; ++y)
+	{
+		for (x = 0; x < actual_width; ++x)
+		{
+			if (src->rows[first_non_empty_row + y].cells[first_non_empty_column + x])
+			{
+				if (rotate_left)
+				{
+					target_x = y;
+					target_y = relevant_size - 1 - x;
+				}
+				else
+				{
+					target_x = relevant_size - 1 - y;
+					target_y = x;
+				}
+				rotated->rows[target_y - min_y].cells[target_x - min_x] = true;
+			}
+		}
+	}
+}
+
+int8_t get_rotation_center_offset(uint8_t old_dimension, uint8_t new_dimension)
+{
+	int8_t difference = (int8_t)old_dimension - (int8_t)new_dimension;
+	// Round half-cell offsets away from zero so reverse rotations cancel.
+	if (difference > 0)
+	{
+		return (difference + 1) / 2;
+	}
+	if (difference < 0)
+	{
+		return (difference - 1) / 2;
+	}
+	return 0;
 }
 
 bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
@@ -670,13 +739,14 @@ void spawn_piece(kl_visible_state *visible)
 {
 	int8_t y;
 	uint8_t first_non_empty_row;
+	uint8_t first_non_empty_column;
 	uint8_t width, height;
 	kl_falling_piece new_piece;
 	kl_highscore_entry highscore;
 	visible->statistics.pieces_spawned[visible->next_piece]++;
 	create_shape(&new_piece.shape, &new_piece.design, visible->next_piece);
-	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &width, &height);
-	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2);
+	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &first_non_empty_column, &width, &height);
+	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2) - first_non_empty_column;
 	for (y = KL_FIELD_INVISIBLE_ROWS; y >= 0; --y)
 	{
 		new_piece.y = y - first_non_empty_row;
@@ -729,71 +799,46 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 
 void rotate_piece(kl_visible_state *visible, bool rotate_left)
 {
+	static const int8_t kick_offsets[][2] = {
+		{0, 0},
+		{-1, 0},
+		{1, 0},
+		{-2, 0},
+		{2, 0},
+		{0, -1},
+		{0, 1},
+		{-1, -1},
+		{1, -1},
+		{-1, 1},
+		{1, 1},
+		{0, -2},
+		{0, 2},
+		{-1, -2},
+		{1, -2},
+		{-1, 2},
+		{1, 2}};
 	kl_shape rotated;
 	kl_falling_piece test_piece;
+	uint8_t first_non_empty_row, first_non_empty_column;
+	uint8_t old_width, old_height, new_width, new_height;
 	uint8_t kick_index;
-	int8_t kick_dx;
-	int8_t kick_dy;
+	int8_t rotation_dx;
+	int8_t rotation_dy;
 	int16_t test_x;
 	int16_t test_y;
 
 	test_piece = visible->falling_piece;
+	get_shape_dimensions(&visible->falling_piece.shape, &first_non_empty_row, &first_non_empty_column, &old_width, &old_height);
 	rotate_shape(&visible->falling_piece.shape, &rotated, rotate_left);
+	get_shape_dimensions(&rotated, &first_non_empty_row, &first_non_empty_column, &new_width, &new_height);
+	rotation_dx = get_rotation_center_offset(old_width, new_width);
+	rotation_dy = get_rotation_center_offset(old_height, new_height);
 	test_piece.shape = rotated;
 
-	for (kick_index = 0; kick_index < 11; ++kick_index)
+	for (kick_index = 0; kick_index < sizeof(kick_offsets) / sizeof(kick_offsets[0]); ++kick_index)
 	{
-		// AI generated wall kick tests, manually enhanced
-		switch (kick_index)
-		{
-		case 0:
-			kick_dx = 0;
-			kick_dy = 0;
-			break;
-		case 1:
-			kick_dx = -1;
-			kick_dy = 0;
-			break;
-		case 2:
-			kick_dx = 1;
-			kick_dy = 0;
-			break;
-		case 3:
-			kick_dx = -2;
-			kick_dy = 0;
-			break;
-		case 4:
-			kick_dx = 2;
-			kick_dy = 0;
-			break;
-		case 5:
-			kick_dx = 0;
-			kick_dy = 1;
-			break;
-		case 6:
-			kick_dx = -1;
-			kick_dy = 1;
-			break;
-		case 7:
-			kick_dx = 1;
-			kick_dy = 1;
-			break;
-		case 8:
-			kick_dx = 0;
-			kick_dy = 2;
-			break;
-		case 9:
-			kick_dx = -1;
-			kick_dy = 2;
-			break;
-		case 10:
-			kick_dx = 1;
-			kick_dy = 2;
-			break;
-		}
-
-		test_x = (int16_t)visible->falling_piece.x + kick_dx;
-		test_y = (int16_t)visible->falling_piece.y + kick_dy;
+		test_x = (int16_t)visible->falling_piece.x + rotation_dx + kick_offsets[kick_index][0];
+		test_y = (int16_t)visible->falling_piece.y + rotation_dy + kick_offsets[kick_index][1];
 		if (test_x < 0 || test_y < 0 ||
 			test_x >= KL_FIELD_WIDTH || test_y >= KL_FIELD_HEIGHT)
 		{
