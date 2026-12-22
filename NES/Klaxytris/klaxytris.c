@@ -178,6 +178,7 @@ static uint32_t rng_state;
 uint16_t last_score_printed;
 uint8_t last_level_printed;
 kl_field field_including_falling_piece;
+kl_falling_piece last_falling_piece_on_screen;
 kl_field last_field_on_screen;
 bool has_printed_field_borders = false;
 kl_shape_type last_next_piece_on_screen = 0xff;
@@ -1372,9 +1373,32 @@ void erase_message(void)
 	print_message(KL_MESSAGE_NONE);
 }
 
+bool is_shape_equal(const kl_shape *a, const kl_shape *b)
+{
+	uint8_t i;
+	for (i = 0; i < (sizeof(a->cells) / sizeof(a->cells[0])); ++i)
+	{
+		if (a->cells[i] != b->cells[i])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_piece *b)
+{
+	return a->x == b->x && a->y == b->y && a->design == b->design && is_shape_equal(&a->shape, &b->shape);
+}
+
 void update_field_including_falling_piece(kl_visible_state *visible)
 {
 	uint8_t i, j;
+	if (is_falling_piece_equal(&last_falling_piece_on_screen, &visible->falling_piece))
+	{
+		return;
+	}
+	last_falling_piece_on_screen = visible->falling_piece;
 	field_including_falling_piece = visible->field;
 	// Overlay the falling piece onto the field including the falling piece
 	for (j = 0; j < KL_MAX_PIECE_HEIGHT; ++j)
