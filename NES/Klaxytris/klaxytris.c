@@ -68,7 +68,7 @@ typedef uint8_t kl_designed_field_cell;
 typedef struct
 {
 	// kl_designed_field_cells, bit packed (2 bits each)
-	uint16_t cells[(KL_FIELD_WIDTH + 7) / 8];
+	uint8_t cells[(KL_FIELD_WIDTH + 3) / 4];
 } kl_field_row;
 
 typedef struct
@@ -439,12 +439,12 @@ char *format_u16(char *output, uint16_t value)
 
 kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 {
-	return (row->cells[x / 8] >> ((x % 8) * 2)) & 0x03;
+	return (row->cells[x / 4] >> ((x % 4) * 2)) & 0x03;
 }
 
 void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
 {
-	row->cells[x / 8] = (row->cells[x / 8] & ~(0x03 << ((x % 8) * 2))) | (value << ((x % 8) * 2));
+	row->cells[x / 4] = (row->cells[x / 4] & ~(0x03 << ((x % 4) * 2))) | (value << ((x % 4) * 2));
 }
 
 kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
