@@ -409,7 +409,7 @@ uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, ui
 
 uint8_t palette[] = {
 	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
-	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
+	COLOR_BLACK, COLOR_WHITE, 0, 0,
 	0, 0, 0, 0,
 	0, 0, 0, 0};
 
