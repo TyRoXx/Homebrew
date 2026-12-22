@@ -140,6 +140,12 @@ typedef enum
 	KL_PALETTE_BLOCKS
 } kl_palette;
 
+typedef struct
+{
+	uint8_t color_2;
+	uint8_t color_3;
+} kl_block_color_scheme;
+
 kl_shape_bag shape_bag;
 kl_visible_state game_state;
 kl_visible_state game_state_snapshot_for_printing;
@@ -173,6 +179,7 @@ kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
 bool has_printed_rng_setting = false;
 kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
 kl_screen last_configured_bg_palette;
+kl_block_color_scheme last_configured_block_colors;
 
 uint8_t update_list[100];
 uint8_t update_list_used = 0;
@@ -377,9 +384,9 @@ uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, ui
 	return &update[3];
 }
 
-const uint8_t palette[] = {
+uint8_t palette[] = {
 	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
-	COLOR_BLACK, COLOR_DK_GY, COLOR_BLUE, COLOR_RED,
+	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
 	0, 0, 0, 0,
 	0, 0, 0, 0};
 
@@ -1040,11 +1047,40 @@ kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
 	return KL_PALETTE_BLOCKS;
 }
 
+kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
+{
+	kl_block_color_scheme scheme;
+	scheme.color_2 = (level + 2) % 64;
+	// currently unused in the sprites
+	scheme.color_3 = 0;
+	return scheme;
+}
+
 void configure_bg_palette(void)
 {
 	uint8_t x, y;
 	if (last_configured_bg_palette == game_state_snapshot_for_printing.current_screen)
 	{
+		kl_block_color_scheme block_colors;
+		switch (last_configured_bg_palette)
+		{
+		case KL_SCREEN_START:
+			break;
+		case KL_SCREEN_GAME:
+		case KL_SCREEN_GAME_OVER:
+		{
+			block_colors = get_block_color_scheme_on_level(game_state_snapshot_for_printing.level);
+			if (last_configured_block_colors.color_2 != block_colors.color_2 ||
+				last_configured_block_colors.color_3 != block_colors.color_3)
+			{
+				last_configured_block_colors = block_colors;
+				palette[KL_PALETTE_BLOCKS * 4 + 2] = block_colors.color_2;
+				palette[KL_PALETTE_BLOCKS * 4 + 3] = block_colors.color_3;
+				pal_bg(palette);
+			}
+			break;
+		}
+		}
 		return;
 	}
 	last_configured_bg_palette = game_state_snapshot_for_printing.current_screen;
