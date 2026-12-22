@@ -875,7 +875,7 @@ bool fall_one_line(kl_visible_state *visible)
 kl_timespan calculate_auto_fall_interval(uint8_t level)
 {
 	const kl_timespan base_interval = 24;
-	const kl_timespan min_interval = 6;
+	const kl_timespan min_interval = 8;
 	const kl_timespan speedup = level;
 	const kl_timespan max_speedup = base_interval - min_interval;
 	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
