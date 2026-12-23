@@ -49,8 +49,10 @@
 #define KL_NEXT_PIECE_SCREEN_POSITION_Y 7
 #define KL_STATISTICS_SCREEN_POSITION_X 1
 #define KL_STATISTICS_SCREEN_POSITION_Y 6
-#define KL_LEVEL_SCREEN_POSITION_X 22
+#define KL_LEVEL_SCREEN_POSITION_X 21
 #define KL_LEVEL_SCREEN_POSITION_Y 1
+#define KL_LINES_CLEARED_SCREEN_POSITION_X 21
+#define KL_LINES_CLEARED_SCREEN_POSITION_Y 2
 #define KL_SETTINGS_SCREEN_POSITION_X 10
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
@@ -125,6 +127,7 @@ typedef struct
 	kl_shape_type next_piece;
 	uint8_t level;
 	kl_statistics statistics;
+	uint16_t lines_cleared;
 } kl_visible_state;
 
 typedef uint16_t kl_timespan;
@@ -187,6 +190,7 @@ bool has_seeded_rng = false;
 static uint32_t rng_state;
 uint16_t last_score_printed;
 uint8_t last_level_printed;
+uint16_t last_lines_cleared_printed;
 kl_field field_including_falling_piece;
 kl_falling_piece last_falling_piece_on_screen;
 kl_field last_field_on_screen;
@@ -855,7 +859,7 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 	}
 }
 
-void check_completed_lines(kl_field *field, uint16_t *score)
+void check_completed_lines(kl_visible_state *visible)
 {
 	uint8_t completed_lines = 0;
 	uint8_t y, x, yy;
@@ -864,7 +868,7 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 		bool line_complete = true;
 		for (x = 0; x < KL_FIELD_WIDTH; ++x)
 		{
-			if (!read_field_cell(field, x, y))
+			if (!read_field_cell(&visible->field, x, y))
 			{
 				line_complete = false;
 				break;
@@ -877,16 +881,17 @@ void check_completed_lines(kl_field *field, uint16_t *score)
 			{
 				for (x = 0; x < KL_FIELD_WIDTH; ++x)
 				{
-					write_field_cell(field, x, yy, read_field_cell(field, x, yy - 1));
+					write_field_cell(&visible->field, x, yy, read_field_cell(&visible->field, x, yy - 1));
 				}
 			}
 			for (x = 0; x < KL_FIELD_WIDTH; ++x)
 			{
-				write_field_cell(field, x, 0, 0);
+				write_field_cell(&visible->field, x, 0, 0);
 			}
 		}
 	}
-	*score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
+	visible->score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
+	visible->lines_cleared += completed_lines;
 }
 
 uint16_t calculate_push_down_score(uint8_t push_down_distance)
@@ -903,7 +908,7 @@ bool fall_one_line(kl_visible_state *visible)
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	visible->score += calculate_push_down_score(push_down_distance);
 	push_down_distance = 0;
-	check_completed_lines(&visible->field, &visible->score);
+	check_completed_lines(visible);
 	spawn_piece(visible);
 	pieces_placed_on_current_level++;
 	// slow down level advance so that the game won't become too fast too quickly
@@ -964,6 +969,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
+			last_lines_cleared_printed = 0xffff;
 			is_paused = false;
 			shape_bag_init(&shape_bag);
 			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
@@ -1249,6 +1255,26 @@ void print_level(uint8_t level)
 	payload[5] = ':';
 	memfill(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], level);
+	wait_for_vram_update();
+}
+
+void print_lines_cleared(uint16_t lines_cleared)
+{
+	uint8_t *payload;
+	if (lines_cleared == last_lines_cleared_printed)
+	{
+		return;
+	}
+	last_lines_cleared_printed = lines_cleared;
+	payload = write_vram_update_header_horizontally(12, KL_LINES_CLEARED_SCREEN_POSITION_X, KL_LINES_CLEARED_SCREEN_POSITION_Y);
+	payload[0] = 'L';
+	payload[1] = 'i';
+	payload[2] = 'n';
+	payload[3] = 'e';
+	payload[4] = 's';
+	payload[5] = ':';
+	memfill(&payload[6], ' ', 6);
+	format_u16((char *)&payload[7], lines_cleared);
 	wait_for_vram_update();
 }
 
@@ -1614,6 +1640,7 @@ void print_game_screen(void)
 	erase_settings();
 	print_score(game_state_snapshot_for_printing.score);
 	print_level(game_state_snapshot_for_printing.level);
+	print_lines_cleared(game_state_snapshot_for_printing.lines_cleared);
 	print_field(&game_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
