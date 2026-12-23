@@ -984,6 +984,7 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			visible->current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
 			visible->level = 0;
+			visible->lines_cleared = 0;
 			memfill(&visible->statistics, 0, sizeof(visible->statistics));
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
