@@ -467,7 +467,16 @@ bool is_update_list_full(void)
 		   (update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
 }
 
-uint8_t *allocate_vram_update(uint8_t payload_size)
+uint8_t *allocate_vram_update_1_byte_payload(void)
+{
+	uint8_t *update = update_list + update_list_used;
+	update_list_used += 3;
+	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
+	update[3] = NT_UPD_EOF;
+	return update;
+}
+
+uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
 {
 	uint8_t *update = update_list + update_list_used;
 	update_list_used += 3 + payload_size;
@@ -479,8 +488,18 @@ uint8_t *allocate_vram_update(uint8_t payload_size)
 
 uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, uint8_t y)
 {
-	uint8_t *update = allocate_vram_update(payload_size);
-	uint16_t address = NTADR_A(x, y);
+	uint8_t *update;
+	uint16_t address;
+	if (payload_size == 1)
+	{
+		update = allocate_vram_update_1_byte_payload();
+		address = NTADR_A(x, y);
+		update[0] = (address >> 8);
+		update[1] = address & 0xff;
+		return &update[2];
+	}
+	update = allocate_vram_update_dynamic_payload(payload_size);
+	address = NTADR_A(x, y);
 	update[0] = NT_UPD_HORZ | (address >> 8);
 	update[1] = address & 0xff;
 	return &update[3];
@@ -489,7 +508,7 @@ uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, 
 uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, uint8_t y)
 {
 	uint16_t address = NTADR_A(x, y);
-	uint8_t *update = allocate_vram_update(payload_size);
+	uint8_t *update = allocate_vram_update_dynamic_payload(payload_size);
 	update[0] = NT_UPD_VERT | (address >> 8);
 	update[1] = address & 0xff;
 	return &update[3];
@@ -1134,7 +1153,7 @@ typedef uint8_t kl_palette_entry;
 /// @param entry The palette entry to set for the specified region. Contains four palette indices, 2 bits each. Use `make_bg_palette_entry` to create it.
 void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
 {
-	uint8_t *update = allocate_vram_update(1);
+	uint8_t *update = allocate_vram_update_dynamic_payload(1);
 	const uint16_t address = calculate_bg_palette_entry_address(x, y);
 	update[0] = NT_UPD_HORZ | (address >> 8);
 	update[1] = (address & 0xFF);
