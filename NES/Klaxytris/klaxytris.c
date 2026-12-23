@@ -23,6 +23,7 @@
 #define KL_TILE_CORNER_TOP_RIGHT 0x87
 #define KL_TILE_BORDER_HORIZONTAL_TOP 0x88
 #define KL_TILE_BLOCK_DESIGN_1 0x89
+#define KL_TILE_FIELD_BACKGROUND 0x8A
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET 0x03C0
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH 8
 #define KL_FIELD_WIDTH 10
@@ -574,7 +575,7 @@ uint8_t get_tile_for_block_design(kl_designed_field_cell design)
 	switch (design)
 	{
 	case KL_DESIGNED_FIELD_CELL_EMPTY:
-		return ' ';
+		return KL_TILE_FIELD_BACKGROUND;
 	case KL_DESIGNED_FIELD_CELL_0:
 		return KL_TILE_BLOCK_DESIGN_0;
 	case KL_DESIGNED_FIELD_CELL_1:
@@ -1690,6 +1691,11 @@ void print_game_screen(void)
 	print_statistics();
 }
 
+void clear_last_field_on_screen(void)
+{
+	memfill(&last_field_on_screen, 0xff, sizeof(last_field_on_screen));
+}
+
 void main(void)
 {
 	music_play(0);
@@ -1697,6 +1703,7 @@ void main(void)
 	pal_bg(palette);
 	ppu_on_all();
 	memfill(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
+	clear_last_field_on_screen();
 	set_bg_palette_entry(0, 2, make_bg_palette_entry(1, 1, 1, 1));
 	while (1)
 	{
