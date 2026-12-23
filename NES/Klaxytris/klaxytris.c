@@ -1537,15 +1537,17 @@ void print_field(kl_visible_state *visible)
 	}
 	for (j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
+		const kl_field_row *current_row = &field_including_falling_piece.rows[j];
+		const kl_field_row *last_row = &last_field_on_screen.rows[j];
 		// Optimization: is_row_equal is much faster than checking each cell individually. Most of the time, rows will not have changed.
-		if (is_row_equal(&field_including_falling_piece.rows[j], &last_field_on_screen.rows[j]))
+		if (is_row_equal(current_row, last_row))
 		{
 			continue;
 		}
 		i = 0;
 		while (i < KL_FIELD_WIDTH)
 		{
-			if (read_field_cell(&field_including_falling_piece, i, j) == read_field_cell(&last_field_on_screen, i, j))
+			if (read_row_cell(current_row, i) == read_row_cell(last_row, i))
 			{
 				++i;
 			}
@@ -1556,7 +1558,7 @@ void print_field(kl_visible_state *visible)
 				uint8_t offset;
 				uint8_t *payload;
 				while (i < KL_FIELD_WIDTH &&
-					   read_field_cell(&field_including_falling_piece, i, j) != read_field_cell(&last_field_on_screen, i, j))
+					   read_row_cell(current_row, i) != read_row_cell(last_row, i))
 				{
 					++i;
 				}
@@ -1564,7 +1566,7 @@ void print_field(kl_visible_state *visible)
 				payload = write_vram_update_header_horizontally(end - start, KL_FIELD_SCREEN_POSITION_X + start, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
 				for (offset = 0; offset < end - start; ++offset)
 				{
-					const kl_designed_field_cell design = read_field_cell(&field_including_falling_piece, start + offset, j);
+					const kl_designed_field_cell design = read_row_cell(current_row, start + offset);
 					payload[offset] = get_tile_for_block_design(design);
 				}
 				wait_for_vram_update();
