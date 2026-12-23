@@ -1518,18 +1518,39 @@ void print_field(kl_visible_state *visible)
 	}
 	for (j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
-		uint8_t *payload;
 		if (is_row_equal(&field_including_falling_piece.rows[j], &last_field_on_screen.rows[j]))
 		{
 			continue;
 		}
-		payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH, KL_FIELD_SCREEN_POSITION_X, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
-		for (i = 0; i < KL_FIELD_WIDTH; ++i)
+		i = 0;
+		while (i < KL_FIELD_WIDTH)
 		{
-			const kl_designed_field_cell design = read_field_cell(&field_including_falling_piece, i, j);
-			payload[i] = get_tile_for_block_design(design);
+			if (read_field_cell(&field_including_falling_piece, i, j) == read_field_cell(&last_field_on_screen, i, j))
+			{
+				++i;
+			}
+			else
+			{
+				const uint8_t start = i;
+				uint8_t end;
+				uint8_t offset;
+				uint8_t *payload;
+				wait_for_vram_update();
+				while (i < KL_FIELD_WIDTH &&
+					   read_field_cell(&field_including_falling_piece, i, j) != read_field_cell(&last_field_on_screen, i, j))
+				{
+					++i;
+				}
+				end = i;
+				payload = write_vram_update_header_horizontally(end - start, KL_FIELD_SCREEN_POSITION_X + start, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
+				for (offset = 0; offset < end - start; ++offset)
+				{
+					const kl_designed_field_cell design = read_field_cell(&field_including_falling_piece, start + offset, j);
+					payload[offset] = get_tile_for_block_design(design);
+				}
+				wait_for_vram_update();
+			}
 		}
-		wait_for_vram_update();
 	}
 	last_field_on_screen = field_including_falling_piece;
 }
