@@ -1518,6 +1518,7 @@ void print_field(kl_visible_state *visible)
 	}
 	for (j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
+		// Optimization: is_row_equal is much faster than checking each cell individually. Most of the time, rows will not have changed.
 		if (is_row_equal(&field_including_falling_piece.rows[j], &last_field_on_screen.rows[j]))
 		{
 			continue;
@@ -1535,7 +1536,6 @@ void print_field(kl_visible_state *visible)
 				uint8_t end;
 				uint8_t offset;
 				uint8_t *payload;
-				wait_for_vram_update();
 				while (i < KL_FIELD_WIDTH &&
 					   read_field_cell(&field_including_falling_piece, i, j) != read_field_cell(&last_field_on_screen, i, j))
 				{
