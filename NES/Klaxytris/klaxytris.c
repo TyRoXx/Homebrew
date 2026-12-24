@@ -796,10 +796,10 @@ static void spawn_piece(kl_visible_state *visible)
 	create_shape(&new_piece.shape, &new_piece.design, visible->next_piece);
 	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &first_non_empty_column, &width, &height);
 	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2) - first_non_empty_column;
+	select_next_piece(visible);
 	for (y = KL_FIELD_INVISIBLE_ROWS; y >= 0; --y)
 	{
 		new_piece.y = y - first_non_empty_row;
-		select_next_piece(visible);
 		if (!has_collision(&visible->field, &new_piece))
 		{
 			break;
