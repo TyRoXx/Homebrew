@@ -227,7 +227,7 @@ static kl_statistics last_statistics_on_screen;
 static kl_shape piece_printing;
 static kl_designed_field_cell piece_printing_design;
 static uint8_t piece_printing_tile;
-static uint8_t pieces_placed_on_current_level;
+static uint16_t pieces_placed_on_current_level;
 static kl_message last_message_printed = KL_MESSAGE_NONE;
 static bool has_printed_high_score = false;
 static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
