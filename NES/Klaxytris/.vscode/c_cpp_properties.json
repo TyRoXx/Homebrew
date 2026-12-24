@@ -8,8 +8,8 @@
                 "${workspaceFolder}/../llvm-mos/mos-platform/common/include"
             ],
             "defines": [],
-            "compilerPath": "/usr/bin/clang",
-            "cStandard": "gnu17",
+            "compilerPath": "${workspaceFolder}/../llvm-mos/bin/clang-24",
+            "cStandard": "c23",
             "cppStandard": "gnu++17",
             "intelliSenseMode": "linux-clang-x64",
             "compilerArgs": [

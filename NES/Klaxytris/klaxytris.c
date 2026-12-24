@@ -67,7 +67,7 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
 #define KL_INITIAL_PIECES_PER_LEVEL 15
-enum
+enum : uint8_t
 {
 	KL_SHAPE_SQUARE,
 	KL_SHAPE_LINE,
@@ -101,8 +101,6 @@ __attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line);
 #define KL_UNREACHABLE() __builtin_unreachable()
 #define KL_ASSERT(condition) ((void)0)
 #endif
-#define KL_STATIC_ASSERT(condition, name) typedef char name[(condition) ? 1 : -1]
-
 typedef bool kl_neutral_field_cell;
 
 #define KL_DESIGNED_FIELD_CELL_EMPTY 0
@@ -119,9 +117,9 @@ typedef struct
 	uint8_t alignment_padding;
 } kl_field_row;
 
-KL_STATIC_ASSERT(
+static_assert(
 	(sizeof(kl_field_row) & (sizeof(kl_field_row) - 1)) == 0,
-	kl_field_row_size_must_be_power_of_two);
+	"kl_field_row size must be a power of two");
 
 typedef struct
 {
@@ -147,7 +145,7 @@ typedef struct
 	kl_designed_field_cell design;
 } kl_falling_piece;
 
-typedef enum
+typedef enum : uint8_t
 {
 	KL_SCREEN_START,
 	KL_SCREEN_GAME,
@@ -175,7 +173,7 @@ typedef struct
 
 typedef uint16_t kl_timespan;
 
-typedef enum
+typedef enum : uint8_t
 {
 	KL_MESSAGE_NONE,
 	KL_MESSAGE_START,
@@ -195,14 +193,14 @@ typedef struct
 	uint8_t level;
 } kl_highscore_entry;
 
-typedef enum
+typedef enum : uint8_t
 {
 	KL_SETTING_RNG_RANDOM,
 	KL_SETTING_RNG_FAIR,
 	KL_SETTING_RNG_BAD
 } kl_setting_rng;
 
-typedef enum
+typedef enum : uint8_t
 {
 	KL_PALETTE_TEXT,
 	KL_PALETTE_BLOCKS
@@ -1218,7 +1216,7 @@ static void flush_vram_update_list(void)
 	// use gray_line for performance debugging
 	// gray_line();
 	ppu_wait_nmi();
-	set_vram_update(NULL);
+	set_vram_update(nullptr);
 	update_list[0] = NT_UPD_EOF;
 	update_list_used = 0;
 	update_list_cycles = 0;
