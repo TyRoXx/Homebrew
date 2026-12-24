@@ -1,9 +1,18 @@
 // Language: C89
-#include "LIB/neslib.h"
-#include "LIB/nesdoug.h"
+#include <ines.h>
+#include <neslib.h>
+#include <nesdoug.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include <stdlib.h>
+#include <string.h>
+
+MAPPER_PRG_ROM_KB(32);
+MAPPER_PRG_NVRAM_KB(8);
+MAPPER_CHR_ROM_KB(8);
+MAPPER_USE_BATTERY;
+MAPPER_USE_VERTICAL_MIRRORING;
+
+extern const unsigned char TestMusic3_music_data[];
 
 #define COLOR_DK_GY 0x00
 #define COLOR_BLUE 0x02
@@ -215,15 +224,14 @@ uint8_t update_list[100];
 uint8_t update_list_used = 0;
 uint16_t update_list_cycles = 0;
 
-// clang-format off
-#pragma bss-name(push, "SAVE_RAM")
-// clang-format on
-uint16_t save_game_version;
-uint16_t saved_high_score;
-uint8_t saved_level;
-// clang-format off
-#pragma bss-name(pop)
-// clang-format on
+typedef struct
+{
+	uint16_t version;
+	uint16_t high_score;
+	uint8_t level;
+} kl_saved_game;
+
+volatile kl_saved_game saved_game __attribute__((section(".prg_ram")));
 
 static const kl_shape square_shape = {
 	{{{1, 1, 0, 0}},
@@ -323,7 +331,7 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 	uint8_t min_y = KL_MAX_PIECE_HEIGHT;
 	uint8_t target_x, target_y;
 
-	memfill(rotated->rows, 0, sizeof(rotated->rows));
+	memset(rotated->rows, 0, sizeof(rotated->rows));
 	get_shape_dimensions(src, &first_non_empty_row, &first_non_empty_column, &actual_width, &actual_height);
 	relevant_size = actual_width > actual_height ? actual_width : actual_height;
 	for (y = 0; y < actual_height; ++y)
@@ -405,16 +413,16 @@ bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 
 void load_high_score(kl_highscore_entry *loaded)
 {
-	switch (save_game_version)
+	switch (saved_game.version)
 	{
 	case 0:
-		loaded->score = saved_high_score;
+		loaded->score = saved_game.high_score;
 		// unknown
 		loaded->level = 0;
 		return;
 	case 1:
-		loaded->score = saved_high_score;
-		loaded->level = saved_level;
+		loaded->score = saved_game.high_score;
+		loaded->level = saved_game.level;
 		return;
 	default:
 		loaded->score = 0;
@@ -425,9 +433,9 @@ void load_high_score(kl_highscore_entry *loaded)
 
 void save_high_score(uint16_t high_score, uint8_t level)
 {
-	save_game_version = 1;
-	saved_high_score = high_score;
-	saved_level = level;
+	saved_game.version = 1;
+	saved_game.high_score = high_score;
+	saved_game.level = level;
 }
 
 void seed_rng_from_frame_counter(void)
@@ -986,14 +994,14 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 			visible->score = 0;
 			visible->level = 0;
 			visible->lines_cleared = 0;
-			memfill(&visible->statistics, 0, sizeof(visible->statistics));
+			memset(&visible->statistics, 0, sizeof(visible->statistics));
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
 			last_level_printed = 0xff;
 			last_lines_cleared_printed = 0xffff;
 			is_paused = false;
 			shape_bag_init(&shape_bag);
-			memfill(visible->field.rows, 0, sizeof(visible->field.rows));
+			memset(visible->field.rows, 0, sizeof(visible->field.rows));
 			select_next_piece(visible);
 			spawn_piece(visible);
 		}
@@ -1254,7 +1262,7 @@ void print_score(uint16_t score)
 	payload[3] = 'r';
 	payload[4] = 'e';
 	payload[5] = ':';
-	memfill(&payload[6], ' ', 6);
+	memset(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], score);
 	wait_for_vram_update();
 }
@@ -1274,7 +1282,7 @@ void print_level(uint8_t level)
 	payload[3] = 'e';
 	payload[4] = 'l';
 	payload[5] = ':';
-	memfill(&payload[6], ' ', 6);
+	memset(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], level);
 	wait_for_vram_update();
 }
@@ -1294,7 +1302,7 @@ void print_lines_cleared(uint16_t lines_cleared)
 	payload[3] = 'e';
 	payload[4] = 's';
 	payload[5] = ':';
-	memfill(&payload[6], ' ', 6);
+	memset(&payload[6], ' ', 6);
 	format_u16((char *)&payload[7], lines_cleared);
 	wait_for_vram_update();
 }
@@ -1391,7 +1399,7 @@ void print_high_score(void)
 	payload[2] = 'g';
 	payload[3] = 'h';
 	payload[4] = ':';
-	memfill(&payload[5], ' ', 6);
+	memset(&payload[5], ' ', 6);
 	format_u16((char *)&payload[6], highscore.score);
 	wait_for_vram_update();
 
@@ -1402,7 +1410,7 @@ void print_high_score(void)
 	payload[3] = 'e';
 	payload[4] = 'l';
 	payload[5] = ':';
-	memfill(&payload[6], ' ', 4);
+	memset(&payload[6], ' ', 4);
 	format_u16((char *)&payload[7], highscore.level);
 	wait_for_vram_update();
 }
@@ -1603,7 +1611,7 @@ void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 	for (; outputY < KL_MAX_PIECE_HEIGHT; ++outputY)
 	{
 		uint8_t *payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
-		memfill(payload, ' ', KL_MAX_PIECE_WIDTH);
+		memset(payload, ' ', KL_MAX_PIECE_WIDTH);
 		wait_for_vram_update();
 	}
 }
@@ -1635,7 +1643,7 @@ void print_statistics_legend(void)
 void print_piece_count(uint8_t piece_type, uint16_t count)
 {
 	uint8_t *payload = write_vram_update_header_horizontally(2, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
-	memfill(payload, ' ', 2);
+	memset(payload, ' ', 2);
 	if (count > 99)
 	{
 		count = 99;
@@ -1693,16 +1701,17 @@ void print_game_screen(void)
 
 void clear_last_field_on_screen(void)
 {
-	memfill(&last_field_on_screen, 0xff, sizeof(last_field_on_screen));
+	memset(&last_field_on_screen, 0xff, sizeof(last_field_on_screen));
 }
 
-void main(void)
+int main(void)
 {
+	music_init(TestMusic3_music_data);
 	music_play(0);
 	ppu_off();
 	pal_bg(palette);
 	ppu_on_all();
-	memfill(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
+	memset(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
 	clear_last_field_on_screen();
 	set_bg_palette_entry(0, 2, make_bg_palette_entry(1, 1, 1, 1));
 	while (1)

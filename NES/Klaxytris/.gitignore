@@ -23,6 +23,9 @@ $RECYCLE.BIN/
 # =========================
 
 /klaxytris.nes
+/klaxytris.nes.elf
+/klaxytris.mlb
 /klaxytris.s
 /labels.txt
 /dbg.txt
+/.build/

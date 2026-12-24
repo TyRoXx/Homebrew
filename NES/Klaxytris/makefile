@@ -1,34 +1,48 @@
-# makefile for nesdoug example code, for Linux
-# this version won't move the final files to BUILD folder
-# also won't rebuild on changes to neslib/nesdoug/famitone files
+# LLVM-MOS build for Linux.
 
-CC65 = cc65
-CA65 = ca65
-LD65 = ld65
+LLVM_MOS ?= ../llvm-mos
+LLVM_MOS_URL = https://github.com/llvm-mos/llvm-mos-sdk/releases/download/v23.4.0/llvm-mos-linux.tar.xz
+CLANG ?= $(LLVM_MOS)/bin/clang-24
+LLVM_MOS_CONFIG = $(LLVM_MOS)/bin/mos-nes-nrom.cfg
 NAME = klaxytris
-CFG = nrom_32k_vert.cfg
+MUSIC_DATA = .build/TestMusic3-mos.s
+NES_LIBS = -Wl,--start-group -lnesdoug -lneslib -lfamitone2 -Wl,--end-group
 
+.PHONY: all default toolchain clean
 
-.PHONY: default clean
+all: $(NAME).nes
 
-default: $(NAME).nes
+default: all
 
+$(NAME).nes: makefile $(NAME).c chr.s Alpha.chr $(MUSIC_DATA) | toolchain
+	$(CLANG) --config=$(LLVM_MOS_CONFIG) -Os $(NAME).c chr.s $(MUSIC_DATA) $(NES_LIBS) -o $@
+	@echo $@ created
 
-#target: dependencies
+# Install only if the SDK directory does not already exist. Override LLVM_MOS
+# to use a different installation directory; its parent directory must exist.
+toolchain:
+	@if [ -x "$(CLANG)" ] && [ -f "$(LLVM_MOS_CONFIG)" ]; then \
+		:; \
+	elif [ -e "$(LLVM_MOS)" ] || [ -L "$(LLVM_MOS)" ]; then \
+		echo "Incomplete LLVM-MOS installation at $(LLVM_MOS); refusing to overwrite it." >&2; \
+		exit 1; \
+	else \
+		set -eu; \
+		tmp=$$(mktemp -d "$$(dirname "$(LLVM_MOS)")/.llvm-mos-download.XXXXXXXX"); \
+		trap 'rm -rf "$$tmp"' EXIT HUP INT TERM; \
+		curl --fail --location --retry 3 --output "$$tmp/llvm-mos.tar.xz" "$(LLVM_MOS_URL)"; \
+		tar -xJf "$$tmp/llvm-mos.tar.xz" -C "$$tmp"; \
+		test -x "$$tmp/llvm-mos/bin/clang-24"; \
+		test -f "$$tmp/llvm-mos/bin/mos-nes-nrom.cfg"; \
+		mv -T -n "$$tmp/llvm-mos" "$(LLVM_MOS)"; \
+		test ! -e "$$tmp/llvm-mos" || { echo "Destination $(LLVM_MOS) already exists." >&2; exit 1; }; \
+	fi
 
-$(NAME).nes: $(NAME).o crt0.o $(CFG)
-	$(LD65) -C $(CFG) -o $(NAME).nes crt0.o $(NAME).o nes.lib -Ln labels.txt --dbgfile dbg.txt
-	rm *.o
-	@echo $(NAME).nes created
+$(MUSIC_DATA): MUSIC/TestMusic3.s | .build
+	{ printf '.section .rodata\n.globl TestMusic3_music_data\n'; sed 's/@/.L/g' $<; } > $@
 
-crt0.o: crt0.s Alpha.chr MUSIC/TestMusic3.s
-	$(CA65) crt0.s
-
-$(NAME).o: $(NAME).s
-	$(CA65) $(NAME).s -g
-
-$(NAME).s: $(NAME).c
-	$(CC65) -Oirs $(NAME).c --add-source
+.build:
+	mkdir -p $@
 
 clean:
-	rm $(NAME).nes
+	rm -f $(NAME).nes $(NAME).nes.elf $(NAME).mlb $(MUSIC_DATA)
