@@ -84,7 +84,29 @@ enum
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
 
+#ifdef KL_DEBUG
+static volatile uint16_t kl_failure_line;
+
+__attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line)
+{
+	kl_failure_line = line;
+	for (;;)
+	{
+	}
+}
+
+// Assertion conditions must not have side effects: they are omitted in release builds.
+#define KL_UNREACHABLE() kl_debug_fail(__LINE__)
+#define KL_ASSERT(condition)         \
+	do                               \
+	{                                \
+		if (!(condition))            \
+			kl_debug_fail(__LINE__); \
+	} while (0)
+#else
 #define KL_UNREACHABLE() __builtin_unreachable()
+#define KL_ASSERT(condition) ((void)0)
+#endif
 #define KL_STATIC_ASSERT(condition, name) typedef char name[(condition) ? 1 : -1]
 
 typedef bool kl_neutral_field_cell;
@@ -494,7 +516,10 @@ static bool is_update_list_full(void)
 
 static uint8_t *allocate_vram_update_1_byte_payload(void)
 {
-	uint8_t *update = update_list + update_list_used;
+	uint8_t *update;
+	KL_ASSERT(update_list_used + 3 + 1 <= sizeof(update_list));
+	KL_ASSERT(update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	update = update_list + update_list_used;
 	update_list_used += 3;
 	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
 	update[3] = NT_UPD_EOF;
@@ -503,7 +528,11 @@ static uint8_t *allocate_vram_update_1_byte_payload(void)
 
 static uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
 {
-	uint8_t *update = update_list + update_list_used;
+	uint8_t *update;
+	KL_ASSERT(payload_size > 0 && payload_size <= KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE);
+	KL_ASSERT(update_list_used + 3 + payload_size + 1 <= sizeof(update_list));
+	KL_ASSERT(update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	update = update_list + update_list_used;
 	update_list_used += 3 + payload_size;
 	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
 	update[2] = payload_size;
@@ -574,6 +603,7 @@ static char *format_u16(char *output, uint16_t value)
 
 static kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 {
+	KL_ASSERT(x < KL_FIELD_WIDTH);
 	return (row->cells[x / 4] >> ((x % 4) * 2)) & 0x03;
 }
 
@@ -581,16 +611,20 @@ static void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell 
 {
 	const uint8_t cell_index = x / 4;
 	const uint8_t bit_offset = (x % 4) * 2;
+	KL_ASSERT(x < KL_FIELD_WIDTH);
+	KL_ASSERT(value <= KL_DESIGNED_FIELD_CELL_1);
 	row->cells[cell_index] = (row->cells[cell_index] & ~(0x03 << bit_offset)) | (value << bit_offset);
 }
 
 static kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
+	KL_ASSERT(y < KL_FIELD_HEIGHT);
 	return read_row_cell(&field->rows[y], x);
 }
 
 static void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_designed_field_cell value)
 {
+	KL_ASSERT(y < KL_FIELD_HEIGHT);
 	write_row_cell(&field->rows[y], x, value);
 }
 
@@ -1547,6 +1581,7 @@ static bool update_field_including_falling_piece(kl_visible_state *visible)
 		{
 			if (visible->falling_piece.shape.rows[j].cells[i])
 			{
+				KL_ASSERT(visible->falling_piece.y + j < KL_FIELD_HEIGHT);
 				write_row_cell(&field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
 			}
 		}

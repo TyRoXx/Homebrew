@@ -9,14 +9,22 @@ MUSIC_DATA = .build/TestMusic3-mos.s
 NES_LIBS = -Wl,--start-group -lnesdoug -lneslib -lfamitone2 -Wl,--end-group
 CFLAGS = -Wall -Wextra -Wpedantic -Wno-language-extension-token -Werror
 
-.PHONY: all default toolchain clean
+.PHONY: all default debug toolchain clean
 
 all: $(NAME).nes
 
 default: all
 
+# Debug assertions halt in kl_debug_fail; step past its entry to inspect
+# kl_failure_line. Assertions add runtime cost and can affect NES timing.
+debug: $(NAME)-debug.nes
+
 $(NAME).nes: makefile $(NAME).c chr.s Alpha.chr $(MUSIC_DATA) | toolchain
 	$(CLANG) --config=$(LLVM_MOS_CONFIG) $(CFLAGS) -Os $(NAME).c chr.s $(MUSIC_DATA) $(NES_LIBS) -o $@
+	@echo $@ created
+
+$(NAME)-debug.nes: makefile $(NAME).c chr.s Alpha.chr $(MUSIC_DATA) | toolchain
+	$(CLANG) --config=$(LLVM_MOS_CONFIG) $(CFLAGS) -Os -g -DKL_DEBUG $(NAME).c chr.s $(MUSIC_DATA) $(NES_LIBS) -o $@
 	@echo $@ created
 
 # Install only if the SDK directory does not already exist. Override LLVM_MOS
@@ -46,4 +54,4 @@ $(MUSIC_DATA): MUSIC/TestMusic3.s | .build
 	mkdir -p $@
 
 clean:
-	rm -f $(NAME).nes $(NAME).nes.elf $(NAME).mlb $(MUSIC_DATA)
+	rm -f $(NAME).nes $(NAME).nes.elf $(NAME).mlb $(NAME)-debug.nes $(NAME)-debug.nes.elf $(NAME)-debug.mlb $(MUSIC_DATA)
