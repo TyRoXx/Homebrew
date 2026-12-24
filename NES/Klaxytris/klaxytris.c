@@ -74,6 +74,8 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
 
+#define KL_UNREACHABLE() __builtin_unreachable()
+
 typedef bool kl_neutral_field_cell;
 
 #define KL_DESIGNED_FIELD_CELL_EMPTY 0
@@ -589,7 +591,7 @@ uint8_t get_tile_for_block_design(kl_designed_field_cell design)
 	case KL_DESIGNED_FIELD_CELL_1:
 		return KL_TILE_BLOCK_DESIGN_1;
 	default:
-		return KL_TILE_FIELD_BACKGROUND;
+		KL_UNREACHABLE();
 	}
 }
 
