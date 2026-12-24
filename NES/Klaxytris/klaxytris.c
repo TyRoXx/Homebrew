@@ -75,6 +75,7 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SCREEN_HEIGHT_IN_TILES 30
 
 #define KL_UNREACHABLE() __builtin_unreachable()
+#define KL_STATIC_ASSERT(condition, name) typedef char name[(condition) ? 1 : -1]
 
 typedef bool kl_neutral_field_cell;
 
@@ -91,6 +92,10 @@ typedef struct
 	// make sizeof(kl_field_row) a power of two for faster accesses to rows in kl_field
 	uint8_t alignment_padding;
 } kl_field_row;
+
+KL_STATIC_ASSERT(
+	(sizeof(kl_field_row) & (sizeof(kl_field_row) - 1)) == 0,
+	kl_field_row_size_must_be_power_of_two);
 
 typedef struct
 {
