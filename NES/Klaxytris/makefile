@@ -7,7 +7,7 @@ LLVM_MOS_CONFIG = $(LLVM_MOS)/bin/mos-nes-nrom.cfg
 NAME = klaxytris
 MUSIC_DATA = .build/TestMusic3-mos.s
 NES_LIBS = -Wl,--start-group -lnesdoug -lneslib -lfamitone2 -Wl,--end-group
-CFLAGS = -Wall -Wextra -Wpedantic -Wno-language-extension-token -Werror
+CFLAGS = -std=c23 -fgnu-keywords -Wall -Wextra -Wpedantic -Wno-language-extension-token -Werror
 
 .PHONY: all default debug toolchain clean
 

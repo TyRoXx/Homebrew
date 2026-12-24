@@ -1,4 +1,4 @@
-// Language: C89
+// Language: C23
 #include <ines.h>
 #include <neslib.h>
 #include <nesdoug.h>
