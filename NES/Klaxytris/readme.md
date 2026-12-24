@@ -11,6 +11,16 @@ und Assertions. Die zusätzlichen Prüfungen können das Timing beeinflussen.
 Falls das LLVM-MOS-SDK noch nicht unter `../llvm-mos` vorhanden ist, lädt das
 Makefile es herunter. Ein anderer SDK-Pfad kann mit `LLVM_MOS` angegeben werden.
 
+## Highscores zwischen Builds
+
+Die Highscores liegen im batteriegepufferten PRG-RAM. Emulatoren speichern
+dieses RAM oft getrennt nach ROM-Datei; dadurch kann `klaxytris-debug.nes` mit
+leeren Highscores starten, obwohl `klaxytris.nes` bereits welche hat. Um sie zu
+übernehmen, kopiere bei geschlossenem Emulator dessen SRAM-Speicherdatei des
+Release-ROMs zur entsprechenden Speicherdatei des Debug-ROMs oder konfiguriere
+beide ROMs so, dass sie dieselbe SRAM-Datei verwenden. Speicherdatei und
+Speicherort hängen vom Emulator ab.
+
 ## Fehlgeschlagene Assertion in FCEUX finden
 
 Eine fehlgeschlagene `KL_ASSERT` oder ein erreichtes `KL_UNREACHABLE` zeigt
