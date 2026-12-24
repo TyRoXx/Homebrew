@@ -13,9 +13,11 @@ Makefile es herunter. Ein anderer SDK-Pfad kann mit `LLVM_MOS` angegeben werden.
 
 ## Fehlgeschlagene Assertion in FCEUX finden
 
-Eine fehlgeschlagene `KL_ASSERT` oder ein erreichtes `KL_UNREACHABLE` speichert
-die Quelltextzeile in `kl_failure_line` und hält das Spiel in `kl_debug_fail`
-an. Verwende das ROM, die ELF-Datei und den Quelltext desselben Builds:
+Eine fehlgeschlagene `KL_ASSERT` oder ein erreichtes `KL_UNREACHABLE` zeigt
+einen Fehlerbildschirm mit der Quelltextzeile an. Setze das Spiel zurück, um es
+neu zu starten. Die Zeile wird außerdem in `kl_failure_line` gespeichert und
+das Spiel in `kl_debug_fail` angehalten. Für die Untersuchung im Debugger
+verwende das ROM, die ELF-Datei und den Quelltext desselben Builds:
 
 1. Erzeuge den Debug-Build:
 

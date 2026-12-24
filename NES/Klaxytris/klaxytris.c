@@ -87,13 +87,7 @@ enum
 #ifdef KL_DEBUG
 static volatile uint16_t kl_failure_line;
 
-__attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line)
-{
-	kl_failure_line = line;
-	for (;;)
-	{
-	}
-}
+__attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line);
 
 // Assertion conditions must not have side effects: they are omitted in release builds.
 #define KL_UNREACHABLE() kl_debug_fail(__LINE__)
@@ -600,6 +594,47 @@ static char *format_u16(char *output, uint16_t value)
 	}
 	return output;
 }
+
+#ifdef KL_DEBUG
+__attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line)
+{
+	volatile uint8_t *const ppu_ctrl = (volatile uint8_t *)0x2000;
+	volatile uint8_t *const ppu_mask = (volatile uint8_t *)0x2001;
+	volatile uint8_t *const ppu_status = (volatile uint8_t *)0x2002;
+	volatile uint8_t *const ppu_scroll = (volatile uint8_t *)0x2005;
+	char line_number[5];
+	char *line_number_end;
+
+	kl_failure_line = line;
+	// Stop NMI updates before writing directly to VRAM, even if the update list is invalid.
+	*ppu_ctrl = 0;
+	*ppu_mask = 0;
+	(void)*ppu_status;
+	vram_adr(NAMETABLE_A);
+	vram_fill(' ', 960);
+	vram_fill(0, 64);
+	vram_adr(0x3f00);
+	vram_put(COLOR_BLACK);
+	vram_put(COLOR_WHITE);
+	vram_put(COLOR_WHITE);
+	vram_put(COLOR_WHITE);
+	vram_adr(NTADR_A(8, 11));
+	vram_write("ASSERTION FAILED", 16);
+	vram_adr(NTADR_A(10, 14));
+	vram_write("LINE: ", 6);
+	line_number_end = format_u16(line_number, line);
+	vram_write(line_number, line_number_end - line_number);
+	vram_adr(NTADR_A(8, 17));
+	vram_write("RESET TO RESTART", 16);
+	(void)*ppu_status;
+	*ppu_scroll = 0;
+	*ppu_scroll = 0;
+	*ppu_mask = 0x0a;
+	for (;;)
+	{
+	}
+}
+#endif
 
 static kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 {
