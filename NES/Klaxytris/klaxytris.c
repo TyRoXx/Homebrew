@@ -198,48 +198,47 @@ typedef struct
 	uint8_t color_3;
 } kl_block_color_scheme;
 
-kl_shape_bag shape_bag;
-kl_visible_state game_state;
-kl_visible_state game_state_snapshot_for_printing;
-kl_timespan frame_counter = 0;
-kl_timespan next_auto_fall_time = 0;
-bool is_start_pressed = false;
-bool is_select_pressed = false;
-bool is_paused = false;
-bool is_moving_manually = false;
-uint8_t push_down_distance = 0;
-kl_timespan next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
-uint8_t current_manual_move_duration = 0;
-bool is_rotate_left_button_down = false;
-bool is_rotate_right_button_down = false;
-uint8_t previous_pad_state = 0;
-bool has_seeded_rng = false;
+static kl_shape_bag shape_bag;
+static kl_visible_state game_state;
+static kl_visible_state game_state_snapshot_for_printing;
+static kl_timespan frame_counter = 0;
+static kl_timespan next_auto_fall_time = 0;
+static bool is_start_pressed = false;
+static bool is_select_pressed = false;
+static bool is_paused = false;
+static bool is_moving_manually = false;
+static uint8_t push_down_distance = 0;
+static kl_timespan next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+static uint8_t current_manual_move_duration = 0;
+static bool is_rotate_left_button_down = false;
+static bool is_rotate_right_button_down = false;
+static bool has_seeded_rng = false;
 static uint32_t rng_state;
-uint16_t last_score_printed;
-uint8_t last_level_printed;
-uint16_t last_lines_cleared_printed;
-kl_field field_including_falling_piece;
-kl_falling_piece last_falling_piece_on_screen;
-kl_field last_field_on_screen;
-bool has_printed_field_borders = false;
-kl_shape_type last_next_piece_on_screen = 0xff;
-bool has_printed_statistics_legend = false;
-kl_statistics last_statistics_on_screen;
-kl_shape piece_printing;
-kl_designed_field_cell piece_printing_design;
-uint8_t piece_printing_tile;
-uint8_t pieces_placed_on_current_level;
-kl_message last_message_printed = KL_MESSAGE_NONE;
-bool has_printed_high_score = false;
-kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
-bool has_printed_rng_setting = false;
-kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
-kl_screen last_configured_bg_palette;
-kl_block_color_scheme last_configured_block_colors;
+static uint16_t last_score_printed;
+static uint8_t last_level_printed;
+static uint16_t last_lines_cleared_printed;
+static kl_field field_including_falling_piece;
+static kl_falling_piece last_falling_piece_on_screen;
+static kl_field last_field_on_screen;
+static bool has_printed_field_borders = false;
+static kl_shape_type last_next_piece_on_screen = 0xff;
+static bool has_printed_statistics_legend = false;
+static kl_statistics last_statistics_on_screen;
+static kl_shape piece_printing;
+static kl_designed_field_cell piece_printing_design;
+static uint8_t piece_printing_tile;
+static uint8_t pieces_placed_on_current_level;
+static kl_message last_message_printed = KL_MESSAGE_NONE;
+static bool has_printed_high_score = false;
+static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
+static bool has_printed_rng_setting = false;
+static kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
+static kl_screen last_configured_bg_palette;
+static kl_block_color_scheme last_configured_block_colors;
 
-uint8_t update_list[100];
-uint8_t update_list_used = 0;
-uint16_t update_list_cycles = 0;
+static uint8_t update_list[100];
+static uint8_t update_list_used = 0;
+static uint16_t update_list_cycles = 0;
 
 typedef struct
 {
@@ -248,7 +247,7 @@ typedef struct
 	uint8_t level;
 } kl_saved_game;
 
-volatile kl_saved_game saved_game __attribute__((section(".prg_ram")));
+static volatile kl_saved_game saved_game __attribute__((section(".prg_ram")));
 
 static const kl_shape square_shape = {
 	{{{1, 1, 0, 0}},
@@ -292,7 +291,7 @@ static const kl_shape z_shape = {
 	 {{0, 0, 0, 0}},
 	 {{0, 0, 0, 0}}}};
 
-void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *first_non_empty_column, uint8_t *width, uint8_t *height)
+static void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, uint8_t *first_non_empty_column, uint8_t *width, uint8_t *height)
 {
 	uint8_t x, y;
 	uint8_t min_x = KL_MAX_PIECE_WIDTH;
@@ -337,7 +336,7 @@ void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty_row, u
 	}
 }
 
-void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
+static void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 {
 	uint8_t x, y;
 	uint8_t actual_width = 0, actual_height = 0;
@@ -400,7 +399,7 @@ void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
 	}
 }
 
-int8_t get_rotation_center_offset(uint8_t old_dimension, uint8_t new_dimension)
+static int8_t get_rotation_center_offset(uint8_t old_dimension, uint8_t new_dimension)
 {
 	int8_t difference = (int8_t)old_dimension - (int8_t)new_dimension;
 	// Round half-cell offsets away from zero so reverse rotations cancel.
@@ -415,7 +414,7 @@ int8_t get_rotation_center_offset(uint8_t old_dimension, uint8_t new_dimension)
 	return 0;
 }
 
-bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
+static bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 {
 	uint8_t i;
 	for (i = 0; i < (sizeof(row1->cells) / sizeof(row1->cells[0])); ++i)
@@ -428,7 +427,7 @@ bool is_row_equal(const kl_field_row *row1, const kl_field_row *row2)
 	return true;
 }
 
-void load_high_score(kl_highscore_entry *loaded)
+static void load_high_score(kl_highscore_entry *loaded)
 {
 	switch (saved_game.version)
 	{
@@ -448,14 +447,14 @@ void load_high_score(kl_highscore_entry *loaded)
 	}
 }
 
-void save_high_score(uint16_t high_score, uint8_t level)
+static void save_high_score(uint16_t high_score, uint8_t level)
 {
 	saved_game.version = 1;
 	saved_game.high_score = high_score;
 	saved_game.level = level;
 }
 
-void seed_rng_from_frame_counter(void)
+static void seed_rng_from_frame_counter(void)
 {
 	rng_state = 0x9e3779b9UL ^ frame_counter;
 }
@@ -472,7 +471,7 @@ static uint8_t next_random_u8(void)
 	return (uint8_t)(value >> 24);
 }
 
-uint8_t get_random_u8(uint8_t max)
+static uint8_t get_random_u8(uint8_t max)
 {
 	// use rejection sampling to avoid modulo bias
 	uint16_t range = (uint16_t)max + 1;
@@ -485,7 +484,7 @@ uint8_t get_random_u8(uint8_t max)
 	return (uint8_t)(value % range);
 }
 
-bool is_update_list_full(void)
+static bool is_update_list_full(void)
 {
 	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
 	const uint16_t max_update_cycles = KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
@@ -493,7 +492,7 @@ bool is_update_list_full(void)
 		   (update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
 }
 
-uint8_t *allocate_vram_update_1_byte_payload(void)
+static uint8_t *allocate_vram_update_1_byte_payload(void)
 {
 	uint8_t *update = update_list + update_list_used;
 	update_list_used += 3;
@@ -502,7 +501,7 @@ uint8_t *allocate_vram_update_1_byte_payload(void)
 	return update;
 }
 
-uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
+static uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
 {
 	uint8_t *update = update_list + update_list_used;
 	update_list_used += 3 + payload_size;
@@ -512,7 +511,7 @@ uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
 	return update;
 }
 
-uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, uint8_t y)
+static uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, uint8_t y)
 {
 	uint8_t *update;
 	uint16_t address;
@@ -531,7 +530,7 @@ uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, 
 	return &update[3];
 }
 
-uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, uint8_t y)
+static uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, uint8_t y)
 {
 	uint16_t address = NTADR_A(x, y);
 	uint8_t *update = allocate_vram_update_dynamic_payload(payload_size);
@@ -540,7 +539,7 @@ uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, ui
 	return &update[3];
 }
 
-uint8_t palette[] = {
+static uint8_t palette[] = {
 	COLOR_BLACK, COLOR_DK_GY, COLOR_LT_GY, COLOR_WHITE,
 	COLOR_BLACK, COLOR_WHITE, 0, 0,
 	0, 0, 0, 0,
@@ -550,7 +549,7 @@ uint8_t palette[] = {
 /// @param output
 /// @param value
 /// @return pointer to the end of the formatted string
-char *format_u16(char *output, uint16_t value)
+static char *format_u16(char *output, uint16_t value)
 {
 	uint16_t divisor = 10000;
 	uint8_t leading_zero = 1;
@@ -573,29 +572,29 @@ char *format_u16(char *output, uint16_t value)
 	return output;
 }
 
-kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
+static kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
 {
 	return (row->cells[x / 4] >> ((x % 4) * 2)) & 0x03;
 }
 
-void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
+static void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
 {
 	const uint8_t cell_index = x / 4;
 	const uint8_t bit_offset = (x % 4) * 2;
 	row->cells[cell_index] = (row->cells[cell_index] & ~(0x03 << bit_offset)) | (value << bit_offset);
 }
 
-kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
+static kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
 {
 	return read_row_cell(&field->rows[y], x);
 }
 
-void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_designed_field_cell value)
+static void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_designed_field_cell value)
 {
 	write_row_cell(&field->rows[y], x, value);
 }
 
-uint8_t get_tile_for_block_design(kl_designed_field_cell design)
+static uint8_t get_tile_for_block_design(kl_designed_field_cell design)
 {
 	switch (design)
 	{
@@ -610,7 +609,7 @@ uint8_t get_tile_for_block_design(kl_designed_field_cell design)
 	}
 }
 
-bool has_collision(const kl_field *field, const kl_falling_piece *piece)
+static bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 {
 	uint8_t x, y, field_x, field_y;
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
@@ -635,7 +634,7 @@ bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 	return false;
 }
 
-bool is_row_empty(const kl_shape *shape, uint8_t y)
+static bool is_row_empty(const kl_shape *shape, uint8_t y)
 {
 	uint8_t x;
 	for (x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
@@ -648,12 +647,12 @@ bool is_row_empty(const kl_shape *shape, uint8_t y)
 	return true;
 }
 
-void shape_bag_init(kl_shape_bag *bag)
+static void shape_bag_init(kl_shape_bag *bag)
 {
 	bag->next_shape_index = KL_SHAPE_BAG_SIZE;
 }
 
-kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
+static kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
 {
 	uint8_t i;
 	uint16_t min_picked = statistics->pieces_spawned[KL_SHAPE_SQUARE];
@@ -676,7 +675,7 @@ kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
 	return least_picked_shapes[get_random_u8(count - 1)];
 }
 
-kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
+static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
 	switch (current_rng_setting)
 	{
@@ -737,18 +736,18 @@ kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics
 	return bag->next_shapes[bag->next_shape_index];
 }
 
-void pop_next_piece(kl_shape_bag *bag)
+static void pop_next_piece(kl_shape_bag *bag)
 {
 	bag->next_shape_index++;
 }
 
-void select_next_piece(kl_visible_state *visible)
+static void select_next_piece(kl_visible_state *visible)
 {
 	visible->next_piece = peek_next_piece(&shape_bag, &visible->statistics);
 	pop_next_piece(&shape_bag);
 }
 
-void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type type)
+static void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type type)
 {
 	switch (type)
 	{
@@ -785,7 +784,7 @@ void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type
 	}
 }
 
-void spawn_piece(kl_visible_state *visible)
+static void spawn_piece(kl_visible_state *visible)
 {
 	int8_t y;
 	uint8_t first_non_empty_row;
@@ -819,7 +818,7 @@ void spawn_piece(kl_visible_state *visible)
 	visible->falling_piece = new_piece;
 }
 
-void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
+static void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 {
 	uint8_t x, y;
 	for (y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
@@ -834,7 +833,7 @@ void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 	}
 }
 
-bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
+static bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 {
 	visible->falling_piece.x += dx;
 	visible->falling_piece.y += dy;
@@ -847,7 +846,7 @@ bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 	return true;
 }
 
-void rotate_piece(kl_visible_state *visible, bool rotate_left)
+static void rotate_piece(kl_visible_state *visible, bool rotate_left)
 {
 	static const int8_t kick_offsets[][2] = {
 		{0, 0},
@@ -905,7 +904,7 @@ void rotate_piece(kl_visible_state *visible, bool rotate_left)
 	}
 }
 
-void check_completed_lines(kl_visible_state *visible)
+static void check_completed_lines(kl_visible_state *visible)
 {
 	uint8_t completed_lines = 0;
 	uint8_t y, x, yy;
@@ -940,12 +939,12 @@ void check_completed_lines(kl_visible_state *visible)
 	visible->lines_cleared += completed_lines;
 }
 
-uint16_t calculate_push_down_score(uint8_t push_down_distance)
+static uint16_t calculate_push_down_score(uint8_t push_down_distance)
 {
 	return push_down_distance / 4;
 }
 
-bool fall_one_line(kl_visible_state *visible)
+static bool fall_one_line(kl_visible_state *visible)
 {
 	if (try_move(visible, 0, 1))
 	{
@@ -969,7 +968,7 @@ bool fall_one_line(kl_visible_state *visible)
 	return false;
 }
 
-kl_timespan calculate_auto_fall_interval(uint8_t level)
+static kl_timespan calculate_auto_fall_interval(uint8_t level)
 {
 	const kl_timespan base_interval = 24;
 	const kl_timespan min_interval = 8;
@@ -979,12 +978,12 @@ kl_timespan calculate_auto_fall_interval(uint8_t level)
 	return interval;
 }
 
-void toggle_settings(void)
+static void toggle_settings(void)
 {
 	current_rng_setting = (current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
-void update_logic(kl_visible_state *visible, uint8_t pad)
+static void update_logic(kl_visible_state *visible, uint8_t pad)
 {
 	const bool was_start_pressed = is_start_pressed;
 	const bool was_select_pressed = is_select_pressed;
@@ -1134,14 +1133,14 @@ void update_logic(kl_visible_state *visible, uint8_t pad)
 	}
 }
 
-void handle_input(void)
+static void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
 	const uint8_t pad_new = get_pad_new(0);
 	update_logic(&game_state, pad | pad_new);
 }
 
-void flush_vram_update_list(void)
+static void flush_vram_update_list(void)
 {
 	if (update_list_used > 0)
 	{
@@ -1158,7 +1157,7 @@ void flush_vram_update_list(void)
 	handle_input();
 }
 
-void wait_for_vram_update(void)
+static void wait_for_vram_update(void)
 {
 	if (!is_update_list_full())
 	{
@@ -1167,7 +1166,7 @@ void wait_for_vram_update(void)
 	flush_vram_update_list();
 }
 
-uint16_t calculate_bg_palette_entry_address(uint8_t x, uint8_t y)
+static uint16_t calculate_bg_palette_entry_address(uint8_t x, uint8_t y)
 {
 	const uint16_t row_offset = (uint16_t)y * KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH;
 	return (uint16_t)(NAMETABLE_A + KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET + row_offset + x);
@@ -1179,7 +1178,7 @@ typedef uint8_t kl_palette_entry;
 /// @param x The coordinate of the 32x32 region in the horizontal direction.
 /// @param y The coordinate of the 32x32 region in the vertical direction.
 /// @param entry The palette entry to set for the specified region. Contains four palette indices, 2 bits each. Use `make_bg_palette_entry` to create it.
-void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
+static void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
 {
 	uint8_t *update = allocate_vram_update_dynamic_payload(1);
 	const uint16_t address = calculate_bg_palette_entry_address(x, y);
@@ -1189,13 +1188,13 @@ void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
 	wait_for_vram_update();
 }
 
-kl_palette_entry make_bg_palette_entry(kl_palette top_left, kl_palette top_right,
-									   kl_palette bottom_left, kl_palette bottom_right)
+static kl_palette_entry make_bg_palette_entry(kl_palette top_left, kl_palette top_right,
+											  kl_palette bottom_left, kl_palette bottom_right)
 {
 	return (top_left & 0x03) | ((top_right & 0x03) << 2) | ((bottom_left & 0x03) << 4) | ((bottom_right & 0x03) << 6);
 }
 
-kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
+static kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
 {
 	static const uint8_t statistics_numbers_begin_x = (KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 2) / 2;
 	if (y <= 1)
@@ -1209,7 +1208,7 @@ kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
 	return KL_PALETTE_BLOCKS;
 }
 
-kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
+static kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
 {
 	static const kl_block_color_scheme schemes[] = {
 		{0x11, 0x27}, {0x19, 0x22}, {0x15, 0x2A}, {0x13, 0x29}, {0x16, 0x2C}, {0x1A, 0x24}, {0x12, 0x28}, {0x17, 0x21}, {0x14, 0x2A}, {0x1C, 0x26}, {0x18, 0x22}, {0x1B, 0x25}, {0x11, 0x2A}, {0x19, 0x23}, {0x12, 0x27}, {0x17, 0x22}, {0x13, 0x2A}, {0x1A, 0x21}, {0x14, 0x2B}, {0x1B, 0x24}, {0x15, 0x2C}, {0x1C, 0x25}, {0x16, 0x28}, {0x18, 0x26}, {0x01, 0x26}, {0x06, 0x2C}, {0x02, 0x28}, {0x09, 0x25}, {0x04, 0x2A}, {0x07, 0x21}};
@@ -1218,7 +1217,7 @@ kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
 	return scheme;
 }
 
-void configure_bg_palette(void)
+static void configure_bg_palette(void)
 {
 	uint8_t x, y;
 	if (last_configured_bg_palette == game_state_snapshot_for_printing.current_screen)
@@ -1265,7 +1264,7 @@ void configure_bg_palette(void)
 	}
 }
 
-void print_score(uint16_t score)
+static void print_score(uint16_t score)
 {
 	uint8_t *payload;
 	if (score == last_score_printed)
@@ -1285,7 +1284,7 @@ void print_score(uint16_t score)
 	wait_for_vram_update();
 }
 
-void print_level(uint8_t level)
+static void print_level(uint8_t level)
 {
 	uint8_t *payload;
 	if (level == last_level_printed)
@@ -1305,7 +1304,7 @@ void print_level(uint8_t level)
 	wait_for_vram_update();
 }
 
-void print_lines_cleared(uint16_t lines_cleared)
+static void print_lines_cleared(uint16_t lines_cleared)
 {
 	uint8_t *payload;
 	if (lines_cleared == last_lines_cleared_printed)
@@ -1325,7 +1324,7 @@ void print_lines_cleared(uint16_t lines_cleared)
 	wait_for_vram_update();
 }
 
-void print_field_border_horizontally(uint8_t y, bool is_top)
+static void print_field_border_horizontally(uint8_t y, bool is_top)
 {
 	uint8_t i;
 	uint8_t *const payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
@@ -1338,7 +1337,7 @@ void print_field_border_horizontally(uint8_t y, bool is_top)
 	wait_for_vram_update();
 }
 
-void print_field_border_vertically(uint8_t x, bool is_right)
+static void print_field_border_vertically(uint8_t x, bool is_right)
 {
 	uint8_t i, k;
 	uint8_t *payload;
@@ -1361,7 +1360,7 @@ void print_field_border_vertically(uint8_t x, bool is_right)
 	}
 }
 
-void print_field_borders(void)
+static void print_field_borders(void)
 {
 	if (has_printed_field_borders)
 	{
@@ -1374,7 +1373,7 @@ void print_field_borders(void)
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH, true);
 }
 
-void print_message(kl_message message)
+static void print_message(kl_message message)
 {
 	uint8_t *payload;
 	if (message == last_message_printed)
@@ -1401,7 +1400,7 @@ void print_message(kl_message message)
 	wait_for_vram_update();
 }
 
-void print_high_score(void)
+static void print_high_score(void)
 {
 	uint8_t *payload;
 	kl_highscore_entry highscore;
@@ -1433,7 +1432,7 @@ void print_high_score(void)
 	wait_for_vram_update();
 }
 
-void erase_high_score(void)
+static void erase_high_score(void)
 {
 	uint8_t *payload;
 	uint8_t i;
@@ -1450,7 +1449,7 @@ void erase_high_score(void)
 	}
 }
 
-void print_settings(void)
+static void print_settings(void)
 {
 	uint8_t *payload;
 	if (has_printed_rng_setting && (last_printed_rng_setting == current_rng_setting))
@@ -1480,7 +1479,7 @@ void print_settings(void)
 	wait_for_vram_update();
 }
 
-void erase_settings(void)
+static void erase_settings(void)
 {
 	uint8_t *payload;
 	if (!has_printed_rng_setting)
@@ -1493,24 +1492,24 @@ void erase_settings(void)
 	wait_for_vram_update();
 }
 
-void print_start_screen(void)
+static void print_start_screen(void)
 {
 	print_message(KL_MESSAGE_START);
 	print_high_score();
 	print_settings();
 }
 
-void print_game_over(void)
+static void print_game_over(void)
 {
 	print_message(KL_MESSAGE_GAME_OVER);
 }
 
-void erase_message(void)
+static void erase_message(void)
 {
 	print_message(KL_MESSAGE_NONE);
 }
 
-bool is_shape_equal(const kl_shape *a, const kl_shape *b)
+static bool is_shape_equal(const kl_shape *a, const kl_shape *b)
 {
 	uint8_t i;
 	uint8_t j;
@@ -1527,12 +1526,12 @@ bool is_shape_equal(const kl_shape *a, const kl_shape *b)
 	return true;
 }
 
-bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_piece *b)
+static bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_piece *b)
 {
 	return a->x == b->x && a->y == b->y && a->design == b->design && is_shape_equal(&a->shape, &b->shape);
 }
 
-bool update_field_including_falling_piece(kl_visible_state *visible)
+static bool update_field_including_falling_piece(kl_visible_state *visible)
 {
 	uint8_t i, j;
 	if (is_falling_piece_equal(&last_falling_piece_on_screen, &visible->falling_piece))
@@ -1555,7 +1554,7 @@ bool update_field_including_falling_piece(kl_visible_state *visible)
 	return true;
 }
 
-void print_field(kl_visible_state *visible)
+static void print_field(kl_visible_state *visible)
 {
 	uint8_t i;
 	int8_t j;
@@ -1604,7 +1603,7 @@ void print_field(kl_visible_state *visible)
 	last_field_on_screen = field_including_falling_piece;
 }
 
-void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
+static void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 {
 	uint8_t x, y, outputY = 0;
 	create_shape(&piece_printing, &piece_printing_design, shape);
@@ -1634,7 +1633,7 @@ void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
 	}
 }
 
-void print_next_piece(void)
+static void print_next_piece(void)
 {
 	if (game_state_snapshot_for_printing.next_piece == last_next_piece_on_screen)
 	{
@@ -1644,7 +1643,7 @@ void print_next_piece(void)
 	print_piece(KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y, last_next_piece_on_screen);
 }
 
-void print_statistics_legend(void)
+static void print_statistics_legend(void)
 {
 	uint8_t i;
 	if (has_printed_statistics_legend)
@@ -1658,7 +1657,7 @@ void print_statistics_legend(void)
 	}
 }
 
-void print_piece_count(uint8_t piece_type, uint16_t count)
+static void print_piece_count(uint8_t piece_type, uint16_t count)
 {
 	uint8_t *payload = write_vram_update_header_horizontally(2, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
 	memset(payload, ' ', 2);
@@ -1670,7 +1669,7 @@ void print_piece_count(uint8_t piece_type, uint16_t count)
 	wait_for_vram_update();
 }
 
-void print_statistics(void)
+static void print_statistics(void)
 {
 	uint8_t i;
 	print_statistics_legend();
@@ -1685,7 +1684,7 @@ void print_statistics(void)
 	}
 }
 
-void print_game_screen(void)
+static void print_game_screen(void)
 {
 	switch (game_state_snapshot_for_printing.current_screen)
 	{
@@ -1718,7 +1717,7 @@ void print_game_screen(void)
 	print_statistics();
 }
 
-void clear_last_field_on_screen(void)
+static void clear_last_field_on_screen(void)
 {
 	memset(&last_field_on_screen, 0xff, sizeof(last_field_on_screen));
 }
