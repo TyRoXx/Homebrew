@@ -766,8 +766,7 @@ void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type
 		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	default:
-		// unreachable
-		break;
+		KL_UNREACHABLE();
 	}
 }
 
@@ -1676,11 +1675,12 @@ void print_game_screen(void)
 	switch (game_state_snapshot_for_printing.current_screen)
 	{
 	case KL_SCREEN_START:
-		// unreachable
-		break;
+		KL_UNREACHABLE();
+
 	case KL_SCREEN_GAME_OVER:
 		print_game_over();
 		break;
+
 	case KL_SCREEN_GAME:
 		if (is_paused)
 		{
