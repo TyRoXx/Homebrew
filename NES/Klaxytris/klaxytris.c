@@ -349,7 +349,7 @@ static void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty
 	}
 }
 
-static void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_left)
+static void rotate_shape(const kl_shape *src, kl_shape *rotated, const bool rotate_left)
 {
 	uint8_t actual_width = 0, actual_height = 0;
 	uint8_t relevant_size;
@@ -367,18 +367,8 @@ static void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_lef
 		{
 			if (src->rows[first_non_empty_row + y].cells[first_non_empty_column + x])
 			{
-				uint8_t target_x;
-				uint8_t target_y;
-				if (rotate_left)
-				{
-					target_x = y;
-					target_y = relevant_size - 1 - x;
-				}
-				else
-				{
-					target_x = relevant_size - 1 - y;
-					target_y = x;
-				}
+				const uint8_t target_x = rotate_left ? y : relevant_size - 1 - y;
+				const uint8_t target_y = rotate_left ? relevant_size - 1 - x : x;
 				if (target_x < min_x)
 				{
 					min_x = target_x;
@@ -396,27 +386,17 @@ static void rotate_shape(const kl_shape *src, kl_shape *rotated, bool rotate_lef
 		{
 			if (src->rows[first_non_empty_row + y].cells[first_non_empty_column + x])
 			{
-				uint8_t target_x;
-				uint8_t target_y;
-				if (rotate_left)
-				{
-					target_x = y;
-					target_y = relevant_size - 1 - x;
-				}
-				else
-				{
-					target_x = relevant_size - 1 - y;
-					target_y = x;
-				}
+				const uint8_t target_x = rotate_left ? y : relevant_size - 1 - y;
+				const uint8_t target_y = rotate_left ? relevant_size - 1 - x : x;
 				rotated->rows[target_y - min_y].cells[target_x - min_x] = true;
 			}
 		}
 	}
 }
 
-static int8_t get_rotation_center_offset(uint8_t old_dimension, uint8_t new_dimension)
+static int8_t get_rotation_center_offset(const uint8_t old_dimension, const uint8_t new_dimension)
 {
-	int8_t difference = (int8_t)old_dimension - (int8_t)new_dimension;
+	const int8_t difference = (int8_t)old_dimension - (int8_t)new_dimension;
 	// Round half-cell offsets away from zero so reverse rotations cancel.
 	if (difference > 0)
 	{
@@ -461,7 +441,7 @@ static void load_high_score(kl_highscore_entry *loaded)
 	}
 }
 
-static void save_high_score(uint16_t high_score, uint8_t level)
+static void save_high_score(const uint16_t high_score, const uint8_t level)
 {
 	saved_game.version = 1;
 	saved_game.high_score = high_score;
@@ -485,14 +465,14 @@ static uint8_t next_random_u8(void)
 	return (uint8_t)(value >> 24);
 }
 
-static uint8_t get_random_u8(uint8_t max)
+static uint8_t get_random_u8(const uint8_t max)
 {
 	// use rejection sampling to avoid modulo bias
-	uint16_t range = (uint16_t)max + 1;
-	uint16_t limit = 256 - (256 % range);
+	const uint16_t range = (uint16_t)max + 1;
+	const uint16_t limit = 256 - (256 % range);
 	for (;;)
 	{
-		uint8_t value = next_random_u8();
+		const uint8_t value = next_random_u8();
 		if (value < limit)
 		{
 			return (uint8_t)(value % range);
@@ -519,7 +499,7 @@ static uint8_t *allocate_vram_update_1_byte_payload(void)
 	return update;
 }
 
-static uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
+static uint8_t *allocate_vram_update_dynamic_payload(const uint8_t payload_size)
 {
 	KL_ASSERT(payload_size > 0 && payload_size <= KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE);
 	KL_ASSERT(update_list_used + 3 + payload_size + 1 <= sizeof(update_list));
@@ -532,26 +512,26 @@ static uint8_t *allocate_vram_update_dynamic_payload(uint8_t payload_size)
 	return update;
 }
 
-static uint8_t *write_vram_update_header_horizontally(uint8_t payload_size, uint8_t x, uint8_t y)
+static uint8_t *write_vram_update_header_horizontally(const uint8_t payload_size, const uint8_t x, const uint8_t y)
 {
 	if (payload_size == 1)
 	{
 		uint8_t *update = allocate_vram_update_1_byte_payload();
-		uint16_t address = NTADR_A(x, y);
+		const uint16_t address = NTADR_A(x, y);
 		update[0] = (address >> 8);
 		update[1] = address & 0xff;
 		return &update[2];
 	}
 	uint8_t *update = allocate_vram_update_dynamic_payload(payload_size);
-	uint16_t address = NTADR_A(x, y);
+	const uint16_t address = NTADR_A(x, y);
 	update[0] = NT_UPD_HORZ | (address >> 8);
 	update[1] = address & 0xff;
 	return &update[3];
 }
 
-static uint8_t *write_vram_update_header_vertically(uint8_t payload_size, uint8_t x, uint8_t y)
+static uint8_t *write_vram_update_header_vertically(const uint8_t payload_size, const uint8_t x, const uint8_t y)
 {
-	uint16_t address = NTADR_A(x, y);
+	const uint16_t address = NTADR_A(x, y);
 	uint8_t *update = allocate_vram_update_dynamic_payload(payload_size);
 	update[0] = NT_UPD_VERT | (address >> 8);
 	update[1] = address & 0xff;
@@ -568,31 +548,32 @@ static uint8_t palette[] = {
 /// @param output
 /// @param value
 /// @return pointer to the end of the formatted string
-static char *format_u16(char *output, uint16_t value)
+static char *format_u16(char *output, const uint16_t value)
 {
 	uint16_t divisor = 10000;
+	uint16_t remaining = value;
 	uint8_t leading_zero = 1;
-	if (value == 0)
+	if (remaining == 0)
 	{
 		*output++ = '0';
 		return output;
 	}
 	while (divisor > 0)
 	{
-		uint8_t digit = value / divisor;
+		const uint8_t digit = remaining / divisor;
 		if (digit != 0 || !leading_zero)
 		{
 			*output++ = '0' + digit;
 			leading_zero = 0;
 		}
-		value %= divisor;
+		remaining %= divisor;
 		divisor /= 10;
 	}
 	return output;
 }
 
 #ifdef KL_DEBUG
-__attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line)
+__attribute__((noinline, noreturn)) static void kl_debug_fail(const uint16_t line)
 {
 	volatile uint8_t *const ppu_ctrl = (volatile uint8_t *)0x2000;
 	volatile uint8_t *const ppu_mask = (volatile uint8_t *)0x2001;
@@ -631,13 +612,13 @@ __attribute__((noinline, noreturn)) static void kl_debug_fail(uint16_t line)
 }
 #endif
 
-static kl_designed_field_cell read_row_cell(const kl_field_row *row, uint8_t x)
+static kl_designed_field_cell read_row_cell(const kl_field_row *row, const uint8_t x)
 {
 	KL_ASSERT(x < KL_FIELD_WIDTH);
 	return (row->cells[x / 4] >> ((x % 4) * 2)) & 0x03;
 }
 
-static void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell value)
+static void write_row_cell(kl_field_row *row, const uint8_t x, const kl_designed_field_cell value)
 {
 	const uint8_t cell_index = x / 4;
 	const uint8_t bit_offset = (x % 4) * 2;
@@ -646,19 +627,19 @@ static void write_row_cell(kl_field_row *row, uint8_t x, kl_designed_field_cell 
 	row->cells[cell_index] = (row->cells[cell_index] & ~(0x03 << bit_offset)) | (value << bit_offset);
 }
 
-static kl_designed_field_cell read_field_cell(const kl_field *field, uint8_t x, uint8_t y)
+static kl_designed_field_cell read_field_cell(const kl_field *field, const uint8_t x, const uint8_t y)
 {
 	KL_ASSERT(y < KL_FIELD_HEIGHT);
 	return read_row_cell(&field->rows[y], x);
 }
 
-static void write_field_cell(kl_field *field, uint8_t x, uint8_t y, kl_designed_field_cell value)
+static void write_field_cell(kl_field *field, const uint8_t x, const uint8_t y, const kl_designed_field_cell value)
 {
 	KL_ASSERT(y < KL_FIELD_HEIGHT);
 	write_row_cell(&field->rows[y], x, value);
 }
 
-static uint8_t get_tile_for_block_design(kl_designed_field_cell design)
+static uint8_t get_tile_for_block_design(const kl_designed_field_cell design)
 {
 	switch (design)
 	{
@@ -681,8 +662,8 @@ static bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 		{
 			if (piece->shape.rows[y].cells[x])
 			{
-				uint8_t field_x = piece->x + x;
-				uint8_t field_y = piece->y + y;
+				const uint8_t field_x = piece->x + x;
+				const uint8_t field_y = piece->y + y;
 				if (field_x >= KL_FIELD_WIDTH || field_y >= KL_FIELD_HEIGHT)
 				{
 					return true;
@@ -697,7 +678,7 @@ static bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 	return false;
 }
 
-static bool is_row_empty(const kl_shape *shape, uint8_t y)
+static bool is_row_empty(const kl_shape *shape, const uint8_t y)
 {
 	for (uint8_t x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 	{
@@ -767,7 +748,7 @@ static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *sta
 			for (uint8_t i = KL_SHAPE_BAG_SIZE - 1; i > 0; --i)
 			{
 				uint8_t j = get_random_u8(i);
-				kl_shape_type temp = bag->next_shapes[i];
+				const kl_shape_type temp = bag->next_shapes[i];
 				bag->next_shapes[i] = bag->next_shapes[j];
 				bag->next_shapes[j] = temp;
 			}
@@ -806,7 +787,7 @@ static void select_next_piece(kl_visible_state *visible)
 	pop_next_piece(&shape_bag);
 }
 
-static void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type type)
+static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const kl_shape_type type)
 {
 	switch (type)
 	{
@@ -891,7 +872,7 @@ static void merge_piece_into_field(kl_field *field, const kl_falling_piece *piec
 	}
 }
 
-static bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
+static bool try_move(kl_visible_state *visible, const int8_t dx, const int8_t dy)
 {
 	visible->falling_piece.x += dx;
 	visible->falling_piece.y += dy;
@@ -904,7 +885,7 @@ static bool try_move(kl_visible_state *visible, int8_t dx, int8_t dy)
 	return true;
 }
 
-static void rotate_piece(kl_visible_state *visible, bool rotate_left)
+static void rotate_piece(kl_visible_state *visible, const bool rotate_left)
 {
 	static const int8_t kick_offsets[][2] = {
 		{0, 0},
@@ -928,21 +909,18 @@ static void rotate_piece(kl_visible_state *visible, bool rotate_left)
 	kl_falling_piece test_piece;
 	uint8_t first_non_empty_row, first_non_empty_column;
 	uint8_t old_width, old_height, new_width, new_height;
-	int8_t rotation_dx;
-	int8_t rotation_dy;
-
 	test_piece = visible->falling_piece;
 	get_shape_dimensions(&visible->falling_piece.shape, &first_non_empty_row, &first_non_empty_column, &old_width, &old_height);
 	rotate_shape(&visible->falling_piece.shape, &rotated, rotate_left);
 	get_shape_dimensions(&rotated, &first_non_empty_row, &first_non_empty_column, &new_width, &new_height);
-	rotation_dx = get_rotation_center_offset(old_width, new_width);
-	rotation_dy = get_rotation_center_offset(old_height, new_height);
+	const int8_t rotation_dx = get_rotation_center_offset(old_width, new_width);
+	const int8_t rotation_dy = get_rotation_center_offset(old_height, new_height);
 	test_piece.shape = rotated;
 
 	for (uint8_t kick_index = 0; kick_index < sizeof(kick_offsets) / sizeof(kick_offsets[0]); ++kick_index)
 	{
-		int16_t test_x = (int16_t)visible->falling_piece.x + rotation_dx + kick_offsets[kick_index][0];
-		int16_t test_y = (int16_t)visible->falling_piece.y + rotation_dy + kick_offsets[kick_index][1];
+		const int16_t test_x = (int16_t)visible->falling_piece.x + rotation_dx + kick_offsets[kick_index][0];
+		const int16_t test_y = (int16_t)visible->falling_piece.y + rotation_dy + kick_offsets[kick_index][1];
 		if (test_x < 0 || test_y < 0 ||
 			test_x >= KL_FIELD_WIDTH || test_y >= KL_FIELD_HEIGHT)
 		{
@@ -976,14 +954,14 @@ static void check_completed_lines(kl_visible_state *visible)
 		if (line_complete)
 		{
 			completed_lines++;
-				for (uint8_t yy = y; yy > 0; --yy)
+			for (uint8_t yy = y; yy > 0; --yy)
 			{
-					for (uint8_t x = 0; x < KL_FIELD_WIDTH; ++x)
+				for (uint8_t x = 0; x < KL_FIELD_WIDTH; ++x)
 				{
 					write_field_cell(&visible->field, x, yy, read_field_cell(&visible->field, x, yy - 1));
 				}
 			}
-				for (uint8_t x = 0; x < KL_FIELD_WIDTH; ++x)
+			for (uint8_t x = 0; x < KL_FIELD_WIDTH; ++x)
 			{
 				write_field_cell(&visible->field, x, 0, 0);
 			}
@@ -993,7 +971,7 @@ static void check_completed_lines(kl_visible_state *visible)
 	visible->lines_cleared += completed_lines;
 }
 
-static uint16_t calculate_push_down_score(uint8_t push_down_distance)
+static uint16_t calculate_push_down_score(const uint8_t push_down_distance)
 {
 	return push_down_distance / 4;
 }
@@ -1022,7 +1000,7 @@ static bool fall_one_line(kl_visible_state *visible)
 	return false;
 }
 
-static kl_timespan calculate_auto_fall_interval(uint8_t level)
+static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 {
 	const kl_timespan base_interval = 24;
 	const kl_timespan min_interval = 8;
@@ -1037,7 +1015,7 @@ static void toggle_settings(void)
 	current_rng_setting = (current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
-static void update_logic(kl_visible_state *visible, uint8_t pad)
+static void update_logic(kl_visible_state *visible, const uint8_t pad)
 {
 	const bool was_start_pressed = is_start_pressed;
 	const bool was_select_pressed = is_select_pressed;
@@ -1103,11 +1081,10 @@ static void update_logic(kl_visible_state *visible, uint8_t pad)
 			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(visible->level);
 			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
 			{
-				uint8_t manual_move_interval = KL_INITIAL_MANUAL_MOVE_INTERVAL;
-				if (current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3))
-				{
-					manual_move_interval = KL_FASTER_MANUAL_MOVE_INTERVAL;
-				}
+				const uint8_t manual_move_interval =
+					current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3)
+						? KL_FASTER_MANUAL_MOVE_INTERVAL
+						: KL_INITIAL_MANUAL_MOVE_INTERVAL;
 				if (!is_moving_manually)
 				{
 					is_moving_manually = true;
@@ -1220,7 +1197,7 @@ static void wait_for_vram_update(void)
 	flush_vram_update_list();
 }
 
-static uint16_t calculate_bg_palette_entry_address(uint8_t x, uint8_t y)
+static uint16_t calculate_bg_palette_entry_address(const uint8_t x, const uint8_t y)
 {
 	const uint16_t row_offset = (uint16_t)y * KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH;
 	return (uint16_t)(NAMETABLE_A + KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET + row_offset + x);
@@ -1232,7 +1209,7 @@ typedef uint8_t kl_palette_entry;
 /// @param x The coordinate of the 32x32 region in the horizontal direction.
 /// @param y The coordinate of the 32x32 region in the vertical direction.
 /// @param entry The palette entry to set for the specified region. Contains four palette indices, 2 bits each. Use `make_bg_palette_entry` to create it.
-static void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
+static void set_bg_palette_entry(const uint8_t x, const uint8_t y, const kl_palette_entry entry)
 {
 	uint8_t *update = allocate_vram_update_dynamic_payload(1);
 	const uint16_t address = calculate_bg_palette_entry_address(x, y);
@@ -1242,13 +1219,13 @@ static void set_bg_palette_entry(uint8_t x, uint8_t y, kl_palette_entry entry)
 	wait_for_vram_update();
 }
 
-static kl_palette_entry make_bg_palette_entry(kl_palette top_left, kl_palette top_right,
-											  kl_palette bottom_left, kl_palette bottom_right)
+static kl_palette_entry make_bg_palette_entry(const kl_palette top_left, const kl_palette top_right,
+											  const kl_palette bottom_left, const kl_palette bottom_right)
 {
 	return (top_left & 0x03) | ((top_right & 0x03) << 2) | ((bottom_left & 0x03) << 4) | ((bottom_right & 0x03) << 6);
 }
 
-static kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
+static kl_palette get_bg_palette_for_16x16_region_in_game(const uint8_t x, const uint8_t y)
 {
 	static const uint8_t statistics_numbers_begin_x = (KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 2) / 2;
 	if (y <= 1)
@@ -1262,12 +1239,11 @@ static kl_palette get_bg_palette_for_16x16_region_in_game(uint8_t x, uint8_t y)
 	return KL_PALETTE_BLOCKS;
 }
 
-static kl_block_color_scheme get_block_color_scheme_on_level(uint8_t level)
+static kl_block_color_scheme get_block_color_scheme_on_level(const uint8_t level)
 {
 	static const kl_block_color_scheme schemes[] = {
 		{0x11, 0x27}, {0x19, 0x22}, {0x15, 0x2A}, {0x13, 0x29}, {0x16, 0x2C}, {0x1A, 0x24}, {0x12, 0x28}, {0x17, 0x21}, {0x14, 0x2A}, {0x1C, 0x26}, {0x18, 0x22}, {0x1B, 0x25}, {0x11, 0x2A}, {0x19, 0x23}, {0x12, 0x27}, {0x17, 0x22}, {0x13, 0x2A}, {0x1A, 0x21}, {0x14, 0x2B}, {0x1B, 0x24}, {0x15, 0x2C}, {0x1C, 0x25}, {0x16, 0x28}, {0x18, 0x26}, {0x01, 0x26}, {0x06, 0x2C}, {0x02, 0x28}, {0x09, 0x25}, {0x04, 0x2A}, {0x07, 0x21}};
-	kl_block_color_scheme scheme;
-	scheme = schemes[level % (sizeof(schemes) / sizeof(schemes[0]))];
+	const kl_block_color_scheme scheme = schemes[level % (sizeof(schemes) / sizeof(schemes[0]))];
 	return scheme;
 }
 
@@ -1275,7 +1251,7 @@ static void configure_bg_palette(void)
 {
 	if (last_configured_bg_palette == game_state_snapshot_for_printing.current_screen)
 	{
-		kl_block_color_scheme block_colors;
+		const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(game_state_snapshot_for_printing.level);
 		switch (last_configured_bg_palette)
 		{
 		case KL_SCREEN_START:
@@ -1283,7 +1259,6 @@ static void configure_bg_palette(void)
 		case KL_SCREEN_GAME:
 		case KL_SCREEN_GAME_OVER:
 		{
-			block_colors = get_block_color_scheme_on_level(game_state_snapshot_for_printing.level);
 			if (last_configured_block_colors.color_2 != block_colors.color_2 ||
 				last_configured_block_colors.color_3 != block_colors.color_3)
 			{
@@ -1317,7 +1292,7 @@ static void configure_bg_palette(void)
 	}
 }
 
-static void print_score(uint16_t score)
+static void print_score(const uint16_t score)
 {
 	if (score == last_score_printed)
 	{
@@ -1336,7 +1311,7 @@ static void print_score(uint16_t score)
 	wait_for_vram_update();
 }
 
-static void print_level(uint8_t level)
+static void print_level(const uint8_t level)
 {
 	if (level == last_level_printed)
 	{
@@ -1355,7 +1330,7 @@ static void print_level(uint8_t level)
 	wait_for_vram_update();
 }
 
-static void print_lines_cleared(uint16_t lines_cleared)
+static void print_lines_cleared(const uint16_t lines_cleared)
 {
 	if (lines_cleared == last_lines_cleared_printed)
 	{
@@ -1374,7 +1349,7 @@ static void print_lines_cleared(uint16_t lines_cleared)
 	wait_for_vram_update();
 }
 
-static void print_field_border_horizontally(uint8_t y, bool is_top)
+static void print_field_border_horizontally(const uint8_t y, const bool is_top)
 {
 	uint8_t *const payload = write_vram_update_header_horizontally(KL_FIELD_WIDTH + 2, KL_FIELD_SCREEN_POSITION_X - 1, y);
 	payload[0] = is_top ? KL_TILE_CORNER_TOP_LEFT : KL_TILE_CORNER_BOTTOM_LEFT;
@@ -1386,7 +1361,7 @@ static void print_field_border_horizontally(uint8_t y, bool is_top)
 	wait_for_vram_update();
 }
 
-static void print_field_border_vertically(uint8_t x, bool is_right)
+static void print_field_border_vertically(const uint8_t x, const bool is_right)
 {
 	uint8_t payload_size;
 	// For an unknown reason, payload size 13 doesn't work correctly. It rendered an extra character in a nonsensical position.
@@ -1420,7 +1395,7 @@ static void print_field_borders(void)
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X + KL_FIELD_WIDTH, true);
 }
 
-static void print_message(kl_message message)
+static void print_message(const kl_message message)
 {
 	if (message == last_message_printed)
 	{
@@ -1570,7 +1545,7 @@ static bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_p
 	return a->x == b->x && a->y == b->y && a->design == b->design && is_shape_equal(&a->shape, &b->shape);
 }
 
-static bool update_field_including_falling_piece(kl_visible_state *visible)
+static bool update_field_including_falling_piece(const kl_visible_state *visible)
 {
 	if (is_falling_piece_equal(&last_falling_piece_on_screen, &visible->falling_piece))
 	{
@@ -1593,7 +1568,7 @@ static bool update_field_including_falling_piece(kl_visible_state *visible)
 	return true;
 }
 
-static void print_field(kl_visible_state *visible)
+static void print_field(const kl_visible_state *visible)
 {
 	if (!update_field_including_falling_piece(visible))
 	{
@@ -1623,7 +1598,7 @@ static void print_field(kl_visible_state *visible)
 				{
 					++i;
 				}
-				uint8_t end = i;
+				const uint8_t end = i;
 				uint8_t *payload = write_vram_update_header_horizontally(end - start, KL_FIELD_SCREEN_POSITION_X + start, KL_FIELD_SCREEN_POSITION_Y + j - KL_FIELD_INVISIBLE_ROWS + 1);
 				for (uint8_t offset = 0; offset < end - start; ++offset)
 				{
@@ -1637,7 +1612,7 @@ static void print_field(kl_visible_state *visible)
 	last_field_on_screen = field_including_falling_piece;
 }
 
-static void print_piece(uint8_t positionX, uint8_t positionY, kl_shape_type shape)
+static void print_piece(const uint8_t positionX, const uint8_t positionY, const kl_shape_type shape)
 {
 	uint8_t outputY = 0;
 	create_shape(&piece_printing, &piece_printing_design, shape);
@@ -1689,15 +1664,12 @@ static void print_statistics_legend(void)
 	}
 }
 
-static void print_piece_count(uint8_t piece_type, uint16_t count)
+static void print_piece_count(const uint8_t piece_type, const uint16_t count)
 {
 	uint8_t *payload = write_vram_update_header_horizontally(2, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
 	memset(payload, ' ', 2);
-	if (count > 99)
-	{
-		count = 99;
-	}
-	format_u16((char *)&payload[0], count);
+	const uint16_t count_to_print = count > 99 ? 99 : count;
+	format_u16((char *)&payload[0], count_to_print);
 	wait_for_vram_update();
 }
 
