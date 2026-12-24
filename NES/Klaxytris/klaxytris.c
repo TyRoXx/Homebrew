@@ -641,7 +641,7 @@ void shape_bag_init(kl_shape_bag *bag)
 kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
 {
 	uint8_t i;
-	uint8_t min_picked = statistics->pieces_spawned[0];
+	uint16_t min_picked = statistics->pieces_spawned[0];
 	uint8_t least_picked_shapes[KL_SHAPE_COUNT];
 	uint8_t count = 0;
 	for (i = 1; i < KL_SHAPE_COUNT; ++i)
