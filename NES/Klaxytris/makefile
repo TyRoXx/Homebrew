@@ -7,6 +7,7 @@ LLVM_MOS_CONFIG = $(LLVM_MOS)/bin/mos-nes-nrom.cfg
 NAME = klaxytris
 MUSIC_DATA = .build/TestMusic3-mos.s
 NES_LIBS = -Wl,--start-group -lnesdoug -lneslib -lfamitone2 -Wl,--end-group
+CFLAGS = -Wall -Wextra -Wpedantic -Wno-language-extension-token -Werror
 
 .PHONY: all default toolchain clean
 
@@ -15,7 +16,7 @@ all: $(NAME).nes
 default: all
 
 $(NAME).nes: makefile $(NAME).c chr.s Alpha.chr $(MUSIC_DATA) | toolchain
-	$(CLANG) --config=$(LLVM_MOS_CONFIG) -Os $(NAME).c chr.s $(MUSIC_DATA) $(NES_LIBS) -o $@
+	$(CLANG) --config=$(LLVM_MOS_CONFIG) $(CFLAGS) -Os $(NAME).c chr.s $(MUSIC_DATA) $(NES_LIBS) -o $@
 	@echo $@ created
 
 # Install only if the SDK directory does not already exist. Override LLVM_MOS

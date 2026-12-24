@@ -588,6 +588,8 @@ uint8_t get_tile_for_block_design(kl_designed_field_cell design)
 		return KL_TILE_BLOCK_DESIGN_0;
 	case KL_DESIGNED_FIELD_CELL_1:
 		return KL_TILE_BLOCK_DESIGN_1;
+	default:
+		return KL_TILE_FIELD_BACKGROUND;
 	}
 }
 
