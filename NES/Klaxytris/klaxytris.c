@@ -67,7 +67,17 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
 #define KL_INITIAL_PIECES_PER_LEVEL 15
-#define KL_SHAPE_COUNT 7
+enum
+{
+	KL_SHAPE_SQUARE,
+	KL_SHAPE_LINE,
+	KL_SHAPE_T,
+	KL_SHAPE_L,
+	KL_SHAPE_J,
+	KL_SHAPE_S,
+	KL_SHAPE_Z,
+	KL_SHAPE_COUNT
+};
 #define KL_SHAPE_BAG_EVEN_SECTION (KL_SHAPE_COUNT * 3)
 #define KL_SHAPE_BAG_SIZE (KL_SHAPE_BAG_EVEN_SECTION + 4)
 #define KL_SETTING_RNG_COUNT 3
@@ -646,7 +656,7 @@ void shape_bag_init(kl_shape_bag *bag)
 kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics)
 {
 	uint8_t i;
-	uint16_t min_picked = statistics->pieces_spawned[0];
+	uint16_t min_picked = statistics->pieces_spawned[KL_SHAPE_SQUARE];
 	uint8_t least_picked_shapes[KL_SHAPE_COUNT];
 	uint8_t count = 0;
 	for (i = 1; i < KL_SHAPE_COUNT; ++i)
@@ -742,31 +752,31 @@ void create_shape(kl_shape *shape, kl_designed_field_cell *design, kl_shape_type
 {
 	switch (type)
 	{
-	case 0:
+	case KL_SHAPE_SQUARE:
 		*shape = square_shape;
 		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
-	case 1:
+	case KL_SHAPE_LINE:
 		*shape = line_shape;
 		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
-	case 2:
+	case KL_SHAPE_T:
 		*shape = t_shape;
 		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
-	case 3:
+	case KL_SHAPE_L:
 		*shape = l_shape;
 		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
-	case 4:
+	case KL_SHAPE_J:
 		*shape = j_shape;
 		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
-	case 5:
+	case KL_SHAPE_S:
 		*shape = s_shape;
 		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
-	case 6:
+	case KL_SHAPE_Z:
 		*shape = z_shape;
 		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
