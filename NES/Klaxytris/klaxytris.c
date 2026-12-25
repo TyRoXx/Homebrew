@@ -260,6 +260,7 @@ typedef struct
 	kl_visible_state visible_state;
 	uint16_t pieces_placed_on_current_level;
 	kl_settings settings;
+	bool is_first_paint;
 } kl_game_logic_state;
 
 typedef struct
@@ -1136,6 +1137,7 @@ static void check_game_reset(const uint8_t pad)
 		game_screen->rendering.last_lines_cleared_printed = 0xffff;
 		game_screen->logic.next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
 		game_screen->logic.is_paused = false;
+		game_screen->logic.is_first_paint = true;
 		shape_bag_init(&game_screen->logic.shape_bag);
 		memset(game_screen->logic.visible_state.field.rows, 0, sizeof(game_screen->logic.visible_state.field.rows));
 		select_next_piece(&game_screen->logic.visible_state);
@@ -1279,7 +1281,8 @@ static void update_game(const uint8_t pad, const bool was_start_pressed)
 		check_game_reset(pad);
 		return;
 	}
-	const kl_timespan delta = 1;
+	// The first paint can take a while, so we don't want to advance the game logic yet.
+	const kl_timespan delta = game_screen->logic.is_first_paint ? 0 : 1;
 	if (game_screen->logic.is_paused)
 	{
 		if (!was_start_pressed && globals.is_start_pressed)
@@ -2063,6 +2066,7 @@ static void print_game_screen(void)
 	print_field(&globals.screen_state.game_screen.rendering.visible_state_snapshot_for_printing);
 	print_next_piece();
 	print_statistics();
+	globals.screen_state.game_screen.logic.is_first_paint = false;
 }
 
 static void clear_last_field_on_screen(void)
