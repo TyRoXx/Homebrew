@@ -272,14 +272,14 @@ typedef struct
 	bool is_select_pressed;
 	kl_screen last_configured_bg_palette;
 	bool has_printed_rng_setting;
+	kl_message last_message_printed;
+	kl_setting_rng current_rng_setting;
 } kl_screen_state;
 
 static kl_screen_state screen_state;
 static kl_timespan frame_counter = 0;
 static bool has_seeded_rng = false;
 static uint32_t rng_state;
-static kl_message last_message_printed = KL_MESSAGE_NONE;
-static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
 
 static uint8_t update_list[100];
 static uint8_t update_list_used = 0;
@@ -750,7 +750,7 @@ static kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics
 
 static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
-	switch (current_rng_setting)
+	switch (screen_state.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		if (bag->next_shape_index >= 1)
@@ -1046,7 +1046,7 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 
 static void toggle_settings(void)
 {
-	current_rng_setting = (current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
+	screen_state.current_rng_setting = (screen_state.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
 static void update_logic(const uint8_t pad)
@@ -1446,11 +1446,11 @@ static void print_field_borders(void)
 
 static void print_message(const kl_message message)
 {
-	if (message == last_message_printed)
+	if (message == screen_state.last_message_printed)
 	{
 		return;
 	}
-	last_message_printed = message;
+	screen_state.last_message_printed = message;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
 	switch (message)
 	{
@@ -1522,19 +1522,19 @@ static void print_settings(void)
 {
 	KL_ASSERT(screen_state.current_screen == KL_SCREEN_START);
 	kl_start_screen_state *start_screen_state = &screen_state.screen_state.start_screen;
-	if (screen_state.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == current_rng_setting))
+	if (screen_state.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == screen_state.current_rng_setting))
 	{
 		return;
 	}
 	screen_state.has_printed_rng_setting = true;
-	start_screen_state->last_printed_rng_setting = current_rng_setting;
+	start_screen_state->last_printed_rng_setting = screen_state.current_rng_setting;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	payload[0] = 'R';
 	payload[1] = 'N';
 	payload[2] = 'G';
 	payload[3] = ':';
 	payload[4] = ' ';
-	switch (current_rng_setting)
+	switch (screen_state.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		memcpy(&payload[5], "Random", 6);
