@@ -280,9 +280,9 @@ typedef struct
 	uint8_t update_list[100];
 	uint8_t update_list_used;
 	uint16_t update_list_cycles;
-} kl_screen_state;
+} kl_globals;
 
-static kl_screen_state screen_state;
+static kl_globals globals;
 
 typedef struct
 {
@@ -480,17 +480,17 @@ static void save_high_score(const uint16_t high_score, const uint8_t level)
 
 static void seed_rng_from_frame_counter(void)
 {
-	screen_state.rng_state = 0x9e3779b9UL ^ screen_state.frame_counter;
+	globals.rng_state = 0x9e3779b9UL ^ globals.frame_counter;
 }
 
 static uint8_t next_random_u8(void)
 {
 	// AI generated Xorshift RNG as a replacement for the terrible rand8() function
-	uint32_t value = screen_state.rng_state;
+	uint32_t value = globals.rng_state;
 	value ^= value << 13;
 	value ^= value >> 17;
 	value ^= value << 5;
-	screen_state.rng_state = value;
+	globals.rng_state = value;
 	value *= 0x9e3779bbUL;
 	return (uint8_t)(value >> 24);
 }
@@ -514,17 +514,17 @@ static bool is_update_list_full(void)
 {
 	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
 	const uint16_t max_update_cycles = KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
-	return (screen_state.update_list_used + max_update_size + 1) > sizeof(screen_state.update_list) ||
-		   (screen_state.update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
+	return (globals.update_list_used + max_update_size + 1) > sizeof(globals.update_list) ||
+		   (globals.update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
 }
 
 static uint8_t *allocate_vram_update_1_byte_payload(void)
 {
-	KL_ASSERT(screen_state.update_list_used + 3 + 1 <= sizeof(screen_state.update_list));
-	KL_ASSERT(screen_state.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES <= KL_VRAM_UPDATE_CYCLE_BUDGET);
-	uint8_t *update = screen_state.update_list + screen_state.update_list_used;
-	screen_state.update_list_used += 3;
-	screen_state.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
+	KL_ASSERT(globals.update_list_used + 3 + 1 <= sizeof(globals.update_list));
+	KL_ASSERT(globals.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	uint8_t *update = globals.update_list + globals.update_list_used;
+	globals.update_list_used += 3;
+	globals.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
 	update[3] = NT_UPD_EOF;
 	return update;
 }
@@ -532,11 +532,11 @@ static uint8_t *allocate_vram_update_1_byte_payload(void)
 static uint8_t *allocate_vram_update_dynamic_payload(const uint8_t payload_size)
 {
 	KL_ASSERT(payload_size > 0 && payload_size <= KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE);
-	KL_ASSERT(screen_state.update_list_used + 3 + payload_size + 1 <= sizeof(screen_state.update_list));
-	KL_ASSERT(screen_state.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size <= KL_VRAM_UPDATE_CYCLE_BUDGET);
-	uint8_t *update = screen_state.update_list + screen_state.update_list_used;
-	screen_state.update_list_used += 3 + payload_size;
-	screen_state.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
+	KL_ASSERT(globals.update_list_used + 3 + payload_size + 1 <= sizeof(globals.update_list));
+	KL_ASSERT(globals.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	uint8_t *update = globals.update_list + globals.update_list_used;
+	globals.update_list_used += 3 + payload_size;
+	globals.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
 	update[2] = payload_size;
 	update[3 + payload_size] = NT_UPD_EOF;
 	return update;
@@ -749,7 +749,7 @@ static kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics
 
 static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
-	switch (screen_state.current_rng_setting)
+	switch (globals.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		if (bag->next_shape_index >= 1)
@@ -813,9 +813,9 @@ static void pop_next_piece(kl_shape_bag *bag)
 
 static void select_next_piece(kl_visible_state *visible)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME);
-	visible->next_piece = peek_next_piece(&screen_state.screen_state.game_screen.logic.shape_bag, &visible->statistics);
-	pop_next_piece(&screen_state.screen_state.game_screen.logic.shape_bag);
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	visible->next_piece = peek_next_piece(&globals.screen_state.game_screen.logic.shape_bag, &visible->statistics);
+	pop_next_piece(&globals.screen_state.game_screen.logic.shape_bag);
 }
 
 static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const kl_shape_type type)
@@ -877,7 +877,7 @@ static void spawn_piece(kl_visible_state *visible)
 	}
 	if (y < 0)
 	{
-		screen_state.current_screen = KL_SCREEN_GAME_OVER;
+		globals.current_screen = KL_SCREEN_GAME_OVER;
 		visible->is_game_over = true;
 		kl_highscore_entry highscore;
 		load_high_score(&highscore);
@@ -1014,7 +1014,7 @@ static bool fall_one_line(kl_visible_state *visible)
 	{
 		return true;
 	}
-	kl_game_screen_state *game_screen = &screen_state.screen_state.game_screen;
+	kl_game_screen_state *game_screen = &globals.screen_state.game_screen;
 	merge_piece_into_field(&visible->field, &visible->falling_piece);
 	visible->score += calculate_push_down_score(game_screen->logic.push_down_distance);
 	game_screen->logic.push_down_distance = 0;
@@ -1045,35 +1045,35 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 
 static void toggle_settings(void)
 {
-	screen_state.current_rng_setting = (screen_state.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
+	globals.current_rng_setting = (globals.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
 static void update_logic(const uint8_t pad)
 {
-	const bool was_start_pressed = screen_state.is_start_pressed;
-	const bool was_select_pressed = screen_state.is_select_pressed;
-	screen_state.is_start_pressed = pad & PAD_START;
-	screen_state.is_select_pressed = pad & PAD_SELECT;
-	if (screen_state.current_screen == KL_SCREEN_START)
+	const bool was_start_pressed = globals.is_start_pressed;
+	const bool was_select_pressed = globals.is_select_pressed;
+	globals.is_start_pressed = pad & PAD_START;
+	globals.is_select_pressed = pad & PAD_SELECT;
+	if (globals.current_screen == KL_SCREEN_START)
 	{
-		if (!was_select_pressed && screen_state.is_select_pressed)
+		if (!was_select_pressed && globals.is_select_pressed)
 		{
 			toggle_settings();
 		}
 	}
-	switch (screen_state.current_screen)
+	switch (globals.current_screen)
 	{
 	case KL_SCREEN_START:
 	case KL_SCREEN_GAME_OVER:
-		if (screen_state.is_start_pressed || (pad & PAD_A))
+		if (globals.is_start_pressed || (pad & PAD_A))
 		{
-			if (!screen_state.has_seeded_rng)
+			if (!globals.has_seeded_rng)
 			{
 				seed_rng_from_frame_counter();
-				screen_state.has_seeded_rng = true;
+				globals.has_seeded_rng = true;
 			}
-			screen_state.current_screen = KL_SCREEN_GAME;
-			kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+			globals.current_screen = KL_SCREEN_GAME;
+			kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 			memset(&game_screen->logic, 0, sizeof(game_screen->logic));
 			// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 			memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
@@ -1096,17 +1096,17 @@ static void update_logic(const uint8_t pad)
 		break;
 	case KL_SCREEN_GAME:
 	{
-		kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+		kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 		const kl_timespan delta = 1;
 		if (game_screen->logic.is_paused)
 		{
-			if (!was_start_pressed && screen_state.is_start_pressed)
+			if (!was_start_pressed && globals.is_start_pressed)
 			{
 				game_screen->logic.is_paused = false;
 			}
 			return;
 		}
-		if (!was_start_pressed && screen_state.is_start_pressed)
+		if (!was_start_pressed && globals.is_start_pressed)
 		{
 			game_screen->logic.is_paused = true;
 			return;
@@ -1213,18 +1213,18 @@ static void handle_input(void)
 
 static void flush_vram_update_list(void)
 {
-	if (screen_state.update_list_used > 0)
+	if (globals.update_list_used > 0)
 	{
-		set_vram_update(screen_state.update_list);
+		set_vram_update(globals.update_list);
 	}
 	// use gray_line for performance debugging
 	// gray_line();
 	ppu_wait_nmi();
 	set_vram_update(nullptr);
-	screen_state.update_list[0] = NT_UPD_EOF;
-	screen_state.update_list_used = 0;
-	screen_state.update_list_cycles = 0;
-	++screen_state.frame_counter;
+	globals.update_list[0] = NT_UPD_EOF;
+	globals.update_list_used = 0;
+	globals.update_list_cycles = 0;
+	++globals.frame_counter;
 	handle_input();
 }
 
@@ -1289,20 +1289,20 @@ static kl_block_color_scheme get_block_color_scheme_on_level(const uint8_t level
 
 static void configure_bg_palette(void)
 {
-	if (screen_state.last_configured_bg_palette == screen_state.current_screen)
+	if (globals.last_configured_bg_palette == globals.current_screen)
 	{
-		switch (screen_state.last_configured_bg_palette)
+		switch (globals.last_configured_bg_palette)
 		{
 		case KL_SCREEN_START:
 			break;
 		case KL_SCREEN_GAME:
 		case KL_SCREEN_GAME_OVER:
 		{
-			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
-			if (screen_state.screen_state.game_screen.rendering.last_configured_block_colors.color_2 != block_colors.color_2 ||
-				screen_state.screen_state.game_screen.rendering.last_configured_block_colors.color_3 != block_colors.color_3)
+			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
+			if (globals.screen_state.game_screen.rendering.last_configured_block_colors.color_2 != block_colors.color_2 ||
+				globals.screen_state.game_screen.rendering.last_configured_block_colors.color_3 != block_colors.color_3)
 			{
-				screen_state.screen_state.game_screen.rendering.last_configured_block_colors = block_colors;
+				globals.screen_state.game_screen.rendering.last_configured_block_colors = block_colors;
 				palette[KL_PALETTE_BLOCKS * 4 + 2] = block_colors.color_2;
 				palette[KL_PALETTE_BLOCKS * 4 + 3] = block_colors.color_3;
 				pal_bg(palette);
@@ -1312,12 +1312,12 @@ static void configure_bg_palette(void)
 		}
 		return;
 	}
-	screen_state.last_configured_bg_palette = screen_state.current_screen;
+	globals.last_configured_bg_palette = globals.current_screen;
 	for (uint8_t y = 0; y < (KL_SCREEN_HEIGHT_IN_TILES + 3) / 4; ++y)
 	{
 		for (uint8_t x = 0; x < (KL_SCREEN_WIDTH_IN_TILES + 3) / 4; ++x)
 		{
-			switch (screen_state.last_configured_bg_palette)
+			switch (globals.last_configured_bg_palette)
 			{
 			case KL_SCREEN_START:
 				set_bg_palette_entry(x, y, make_bg_palette_entry(0, 0, 0, 0));
@@ -1334,8 +1334,8 @@ static void configure_bg_palette(void)
 
 static void print_score(const uint16_t score)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (score == game_screen->rendering.last_score_printed)
 	{
 		return;
@@ -1355,8 +1355,8 @@ static void print_score(const uint16_t score)
 
 static void print_level(const uint8_t level)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (level == game_screen->rendering.last_level_printed)
 	{
 		return;
@@ -1376,8 +1376,8 @@ static void print_level(const uint8_t level)
 
 static void print_lines_cleared(const uint16_t lines_cleared)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (lines_cleared == game_screen->rendering.last_lines_cleared_printed)
 	{
 		return;
@@ -1430,8 +1430,8 @@ static void print_field_border_vertically(const uint8_t x, const bool is_right)
 
 static void print_field_borders(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (game_screen->rendering.has_printed_field_borders)
 	{
 		return;
@@ -1445,11 +1445,11 @@ static void print_field_borders(void)
 
 static void print_message(const kl_message message)
 {
-	if (message == screen_state.last_message_printed)
+	if (message == globals.last_message_printed)
 	{
 		return;
 	}
-	screen_state.last_message_printed = message;
+	globals.last_message_printed = message;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_MESSAGE_POSITION_X, KL_MESSAGE_POSITION_Y);
 	switch (message)
 	{
@@ -1471,14 +1471,14 @@ static void print_message(const kl_message message)
 
 static void print_high_score(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_START);
-	if (screen_state.has_printed_high_score)
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	if (globals.has_printed_high_score)
 	{
 		return;
 	}
 	kl_highscore_entry highscore;
 	load_high_score(&highscore);
-	screen_state.has_printed_high_score = true;
+	globals.has_printed_high_score = true;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
 	payload[0] = 'H';
 	payload[1] = 'i';
@@ -1503,12 +1503,12 @@ static void print_high_score(void)
 
 static void erase_high_score(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	if (!screen_state.has_printed_high_score)
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	if (!globals.has_printed_high_score)
 	{
 		return;
 	}
-	screen_state.has_printed_high_score = false;
+	globals.has_printed_high_score = false;
 	for (uint8_t i = 0; i < 2; ++i)
 	{
 		uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + i);
@@ -1519,21 +1519,21 @@ static void erase_high_score(void)
 
 static void print_settings(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_START);
-	kl_start_screen_state *start_screen_state = &screen_state.screen_state.start_screen;
-	if (screen_state.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == screen_state.current_rng_setting))
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	kl_start_screen_state *start_screen_state = &globals.screen_state.start_screen;
+	if (globals.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.current_rng_setting))
 	{
 		return;
 	}
-	screen_state.has_printed_rng_setting = true;
-	start_screen_state->last_printed_rng_setting = screen_state.current_rng_setting;
+	globals.has_printed_rng_setting = true;
+	start_screen_state->last_printed_rng_setting = globals.current_rng_setting;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	payload[0] = 'R';
 	payload[1] = 'N';
 	payload[2] = 'G';
 	payload[3] = ':';
 	payload[4] = ' ';
-	switch (screen_state.current_rng_setting)
+	switch (globals.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		memcpy(&payload[5], "Random", 6);
@@ -1550,12 +1550,12 @@ static void print_settings(void)
 
 static void erase_settings(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	if (!screen_state.has_printed_rng_setting)
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	if (!globals.has_printed_rng_setting)
 	{
 		return;
 	}
-	screen_state.has_printed_rng_setting = false;
+	globals.has_printed_rng_setting = false;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	memcpy(payload, "           ", 11);
 	wait_for_vram_update();
@@ -1600,8 +1600,8 @@ static bool is_falling_piece_equal(const kl_falling_piece *a, const kl_falling_p
 
 static bool update_field_including_falling_piece(const kl_visible_state *visible)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (is_falling_piece_equal(&game_screen->rendering.last_falling_piece_on_screen, &visible->falling_piece))
 	{
 		return false;
@@ -1629,8 +1629,8 @@ static void print_field(const kl_visible_state *visible)
 	{
 		return;
 	}
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	for (int8_t j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
 		const kl_field_row *current_row = &game_screen->logic.field_including_falling_piece.rows[j];
@@ -1671,8 +1671,8 @@ static void print_field(const kl_visible_state *visible)
 
 static void print_piece(const uint8_t positionX, const uint8_t positionY, const kl_shape_type shape)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	uint8_t outputY = 0;
 	create_shape(&game_screen->logic.piece_printing, &game_screen->logic.piece_printing_design, shape);
 	game_screen->logic.piece_printing_tile = get_tile_for_block_design(game_screen->logic.piece_printing_design);
@@ -1702,8 +1702,8 @@ static void print_piece(const uint8_t positionX, const uint8_t positionY, const 
 
 static void print_next_piece(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	const kl_visible_state *const visible = &game_screen->logic.game_state_snapshot_for_printing;
 	if (visible->next_piece == game_screen->rendering.last_next_piece_on_screen)
 	{
@@ -1715,8 +1715,8 @@ static void print_next_piece(void)
 
 static void print_statistics_legend(void)
 {
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (game_screen->rendering.has_printed_statistics_legend)
 	{
 		return;
@@ -1740,8 +1740,8 @@ static void print_piece_count(const uint8_t piece_type, const uint16_t count)
 static void print_statistics(void)
 {
 	print_statistics_legend();
-	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME || globals.current_screen == KL_SCREEN_GAME_OVER);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	const kl_statistics *const statistics = &game_screen->logic.game_state_snapshot_for_printing.statistics;
 	for (uint8_t i = 0; i < KL_SHAPE_COUNT; ++i)
 	{
@@ -1756,7 +1756,7 @@ static void print_statistics(void)
 
 static void print_game_screen(void)
 {
-	switch (screen_state.current_screen)
+	switch (globals.current_screen)
 	{
 	case KL_SCREEN_START:
 		KL_UNREACHABLE();
@@ -1766,7 +1766,7 @@ static void print_game_screen(void)
 		break;
 
 	case KL_SCREEN_GAME:
-		if (screen_state.screen_state.game_screen.logic.is_paused)
+		if (globals.screen_state.game_screen.logic.is_paused)
 		{
 			print_message(KL_MESSAGE_PAUSED);
 		}
@@ -1778,10 +1778,10 @@ static void print_game_screen(void)
 	}
 	erase_high_score();
 	erase_settings();
-	print_score(screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing.score);
-	print_level(screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
-	print_lines_cleared(screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing.lines_cleared);
-	print_field(&screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing);
+	print_score(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.score);
+	print_level(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
+	print_lines_cleared(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.lines_cleared);
+	print_field(&globals.screen_state.game_screen.logic.game_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
 	print_statistics();
@@ -1789,7 +1789,7 @@ static void print_game_screen(void)
 
 static void clear_last_field_on_screen(void)
 {
-	memset(&screen_state.screen_state.game_screen.rendering.last_field_on_screen, 0xff, sizeof(screen_state.screen_state.game_screen.rendering.last_field_on_screen));
+	memset(&globals.screen_state.game_screen.rendering.last_field_on_screen, 0xff, sizeof(globals.screen_state.game_screen.rendering.last_field_on_screen));
 }
 
 int main(void)
@@ -1800,20 +1800,20 @@ int main(void)
 	pal_bg(palette);
 	ppu_on_all();
 	clear_last_field_on_screen();
-	screen_state.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
+	globals.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
 	while (1)
 	{
-		switch (screen_state.current_screen)
+		switch (globals.current_screen)
 		{
 		case KL_SCREEN_START:
 			break;
 		case KL_SCREEN_GAME_OVER:
 		case KL_SCREEN_GAME:
-			screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing = screen_state.screen_state.game_screen.logic.game_state;
+			globals.screen_state.game_screen.logic.game_state_snapshot_for_printing = globals.screen_state.game_screen.logic.game_state;
 			break;
 		}
 		configure_bg_palette();
-		switch (screen_state.current_screen)
+		switch (globals.current_screen)
 		{
 		case KL_SCREEN_START:
 			print_start_screen();
