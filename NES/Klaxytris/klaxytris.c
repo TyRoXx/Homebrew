@@ -248,6 +248,7 @@ typedef struct
 	kl_shape_type last_next_piece_on_screen;
 	bool has_printed_statistics_legend;
 	kl_statistics last_statistics_on_screen;
+	kl_block_color_scheme last_configured_block_colors;
 } kl_game_rendering_state;
 
 typedef struct
@@ -280,7 +281,6 @@ static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
 static bool has_printed_rng_setting = false;
 static kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
 static kl_screen last_configured_bg_palette;
-static kl_block_color_scheme last_configured_block_colors;
 
 static uint8_t update_list[100];
 static uint8_t update_list_used = 0;
@@ -1301,10 +1301,10 @@ static void configure_bg_palette(void)
 		case KL_SCREEN_GAME_OVER:
 		{
 			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(screen_state.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
-			if (last_configured_block_colors.color_2 != block_colors.color_2 ||
-				last_configured_block_colors.color_3 != block_colors.color_3)
+			if (screen_state.screen_state.game_screen.rendering.last_configured_block_colors.color_2 != block_colors.color_2 ||
+				screen_state.screen_state.game_screen.rendering.last_configured_block_colors.color_3 != block_colors.color_3)
 			{
-				last_configured_block_colors = block_colors;
+				screen_state.screen_state.game_screen.rendering.last_configured_block_colors = block_colors;
 				palette[KL_PALETTE_BLOCKS * 4 + 2] = block_colors.color_2;
 				palette[KL_PALETTE_BLOCKS * 4 + 3] = block_colors.color_3;
 				pal_bg(palette);
