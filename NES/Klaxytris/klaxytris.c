@@ -228,16 +228,16 @@ typedef struct
 	bool is_rotate_left_button_down;
 	bool is_rotate_right_button_down;
 	kl_visible_state visible_state;
-	kl_field field_including_falling_piece;
-	kl_shape piece_printing;
-	kl_designed_field_cell piece_printing_design;
-	uint8_t piece_printing_tile;
 	uint16_t pieces_placed_on_current_level;
 } kl_game_logic_state;
 
 typedef struct
 {
 	kl_visible_state visible_state_snapshot_for_printing;
+	kl_field field_including_falling_piece;
+	kl_shape piece_printing;
+	kl_designed_field_cell piece_printing_design;
+	uint8_t piece_printing_tile;
 	uint16_t last_score_printed;
 	uint8_t last_level_printed;
 	uint16_t last_lines_cleared_printed;
@@ -1613,7 +1613,7 @@ static bool update_field_including_falling_piece(const kl_visible_state *visible
 		return false;
 	}
 	game_screen->rendering.last_falling_piece_on_screen = visible->falling_piece;
-	game_screen->logic.field_including_falling_piece = visible->field;
+	game_screen->rendering.field_including_falling_piece = visible->field;
 	// Overlay the falling piece onto the field including the falling piece
 	for (uint8_t j = 0; j < KL_MAX_PIECE_HEIGHT; ++j)
 	{
@@ -1622,7 +1622,7 @@ static bool update_field_including_falling_piece(const kl_visible_state *visible
 			if (visible->falling_piece.shape.rows[j].cells[i])
 			{
 				KL_ASSERT(visible->falling_piece.y + j < KL_FIELD_HEIGHT);
-				write_row_cell(&game_screen->logic.field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
+				write_row_cell(&game_screen->rendering.field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
 			}
 		}
 	}
@@ -1639,7 +1639,7 @@ static void print_field(const kl_visible_state *visible)
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	for (int8_t j = KL_FIELD_HEIGHT - 1; j >= KL_FIELD_INVISIBLE_ROWS; --j)
 	{
-		const kl_field_row *current_row = &game_screen->logic.field_including_falling_piece.rows[j];
+		const kl_field_row *current_row = &game_screen->rendering.field_including_falling_piece.rows[j];
 		const kl_field_row *last_row = &game_screen->rendering.last_field_on_screen.rows[j];
 		// Optimization: is_row_equal is much faster than checking each cell individually. Most of the time, rows will not have changed.
 		if (is_row_equal(current_row, last_row))
@@ -1672,7 +1672,7 @@ static void print_field(const kl_visible_state *visible)
 			}
 		}
 	}
-	game_screen->rendering.last_field_on_screen = game_screen->logic.field_including_falling_piece;
+	game_screen->rendering.last_field_on_screen = game_screen->rendering.field_including_falling_piece;
 }
 
 static void print_piece(const uint8_t positionX, const uint8_t positionY, const kl_shape_type shape)
@@ -1680,19 +1680,19 @@ static void print_piece(const uint8_t positionX, const uint8_t positionY, const 
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	uint8_t outputY = 0;
-	create_shape(&game_screen->logic.piece_printing, &game_screen->logic.piece_printing_design, shape);
-	game_screen->logic.piece_printing_tile = get_tile_for_block_design(game_screen->logic.piece_printing_design);
+	create_shape(&game_screen->rendering.piece_printing, &game_screen->rendering.piece_printing_design, shape);
+	game_screen->rendering.piece_printing_tile = get_tile_for_block_design(game_screen->rendering.piece_printing_design);
 	for (uint8_t y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		// skip the first (empty) row of the line shape
-		if (is_row_empty(&game_screen->logic.piece_printing, y))
+		if (is_row_empty(&game_screen->rendering.piece_printing, y))
 		{
 			continue;
 		}
 		uint8_t *payload = write_vram_update_header_horizontally(KL_MAX_PIECE_WIDTH, positionX, positionY + outputY);
 		for (uint8_t x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
-			payload[x] = game_screen->logic.piece_printing.rows[y].cells[x] ? game_screen->logic.piece_printing_tile : ' ';
+			payload[x] = game_screen->rendering.piece_printing.rows[y].cells[x] ? game_screen->rendering.piece_printing_tile : ' ';
 		}
 		wait_for_vram_update();
 		++outputY;
