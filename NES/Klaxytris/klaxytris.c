@@ -227,7 +227,7 @@ typedef struct
 	uint8_t current_manual_move_duration;
 	bool is_rotate_left_button_down;
 	bool is_rotate_right_button_down;
-	kl_visible_state game_state;
+	kl_visible_state visible_state;
 	kl_visible_state game_state_snapshot_for_printing;
 	kl_field field_including_falling_piece;
 	kl_shape piece_printing;
@@ -1061,11 +1061,11 @@ static void check_game_reset(const uint8_t pad)
 		memset(&game_screen->logic, 0, sizeof(game_screen->logic));
 		// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 		memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
-		game_screen->logic.game_state.score = 0;
-		game_screen->logic.game_state.level = 0;
-		game_screen->logic.game_state.lines_cleared = 0;
-		game_screen->logic.game_state.is_game_over = false;
-		memset(&game_screen->logic.game_state.statistics, 0, sizeof(game_screen->logic.game_state.statistics));
+		game_screen->logic.visible_state.score = 0;
+		game_screen->logic.visible_state.level = 0;
+		game_screen->logic.visible_state.lines_cleared = 0;
+		game_screen->logic.visible_state.is_game_over = false;
+		memset(&game_screen->logic.visible_state.statistics, 0, sizeof(game_screen->logic.visible_state.statistics));
 		game_screen->logic.pieces_placed_on_current_level = 0;
 		game_screen->rendering.last_score_printed = 0xffff;
 		game_screen->rendering.last_level_printed = 0xff;
@@ -1073,9 +1073,9 @@ static void check_game_reset(const uint8_t pad)
 		game_screen->logic.next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
 		game_screen->logic.is_paused = false;
 		shape_bag_init(&game_screen->logic.shape_bag);
-		memset(game_screen->logic.game_state.field.rows, 0, sizeof(game_screen->logic.game_state.field.rows));
-		select_next_piece(&game_screen->logic.game_state);
-		spawn_piece(&game_screen->logic.game_state);
+		memset(game_screen->logic.visible_state.field.rows, 0, sizeof(game_screen->logic.visible_state.field.rows));
+		select_next_piece(&game_screen->logic.visible_state);
+		spawn_piece(&game_screen->logic.visible_state);
 	}
 }
 
@@ -1100,7 +1100,7 @@ static void update_logic(const uint8_t pad)
 	case KL_SCREEN_GAME:
 	{
 		kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-		if (game_screen->logic.game_state.is_game_over)
+		if (game_screen->logic.visible_state.is_game_over)
 		{
 			check_game_reset(pad);
 			break;
@@ -1126,7 +1126,7 @@ static void update_logic(const uint8_t pad)
 		}
 		for (;;)
 		{
-			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(game_screen->logic.game_state.level);
+			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(game_screen->logic.visible_state.level);
 			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
 			{
 				const uint8_t manual_move_interval =
@@ -1143,14 +1143,14 @@ static void update_logic(const uint8_t pad)
 					{
 						if (pad & (PAD_LEFT | PAD_RIGHT))
 						{
-							if (try_move(&game_screen->logic.game_state, 0, 1))
+							if (try_move(&game_screen->logic.visible_state, 0, 1))
 							{
 								game_screen->logic.push_down_distance++;
 							}
 						}
 						else
 						{
-							if (fall_one_line(&game_screen->logic.game_state))
+							if (fall_one_line(&game_screen->logic.visible_state))
 							{
 								game_screen->logic.push_down_distance++;
 								game_screen->logic.next_auto_fall_time = 0;
@@ -1159,11 +1159,11 @@ static void update_logic(const uint8_t pad)
 					}
 					if (pad & PAD_LEFT)
 					{
-						try_move(&game_screen->logic.game_state, -1, 0);
+						try_move(&game_screen->logic.visible_state, -1, 0);
 					}
 					if (pad & PAD_RIGHT)
 					{
-						try_move(&game_screen->logic.game_state, 1, 0);
+						try_move(&game_screen->logic.visible_state, 1, 0);
 					}
 					game_screen->logic.next_manual_move_time -= manual_move_interval;
 					game_screen->logic.current_manual_move_duration += manual_move_interval;
@@ -1180,7 +1180,7 @@ static void update_logic(const uint8_t pad)
 				if (!game_screen->logic.is_rotate_right_button_down)
 				{
 					game_screen->logic.is_rotate_right_button_down = true;
-					rotate_piece(&game_screen->logic.game_state, false);
+					rotate_piece(&game_screen->logic.visible_state, false);
 				}
 			}
 			else
@@ -1192,7 +1192,7 @@ static void update_logic(const uint8_t pad)
 				if (!game_screen->logic.is_rotate_left_button_down)
 				{
 					game_screen->logic.is_rotate_left_button_down = true;
-					rotate_piece(&game_screen->logic.game_state, true);
+					rotate_piece(&game_screen->logic.visible_state, true);
 				}
 			}
 			else
@@ -1201,7 +1201,7 @@ static void update_logic(const uint8_t pad)
 			}
 			if (game_screen->logic.next_auto_fall_time >= auto_fall_interval)
 			{
-				fall_one_line(&game_screen->logic.game_state);
+				fall_one_line(&game_screen->logic.visible_state);
 				game_screen->logic.next_auto_fall_time -= auto_fall_interval;
 				continue;
 			}
@@ -1768,7 +1768,7 @@ static void print_game_screen(void)
 		KL_UNREACHABLE();
 
 	case KL_SCREEN_GAME:
-		if (globals.screen_state.game_screen.logic.game_state.is_game_over)
+		if (globals.screen_state.game_screen.logic.visible_state.is_game_over)
 		{
 			print_game_over();
 		}
@@ -1814,7 +1814,7 @@ int main(void)
 		case KL_SCREEN_START:
 			break;
 		case KL_SCREEN_GAME:
-			globals.screen_state.game_screen.logic.game_state_snapshot_for_printing = globals.screen_state.game_screen.logic.game_state;
+			globals.screen_state.game_screen.logic.game_state_snapshot_for_printing = globals.screen_state.game_screen.logic.visible_state;
 			break;
 		}
 		configure_bg_palette();
