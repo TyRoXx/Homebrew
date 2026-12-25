@@ -68,6 +68,8 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
 #define KL_INITIAL_PIECES_PER_LEVEL 15
+#define KL_SCREEN_WIDTH 32
+#define KL_SCREEN_HEIGHT 30
 enum : uint8_t
 {
 	KL_SHAPE_SQUARE,
@@ -1554,14 +1556,23 @@ static void print_high_score(void)
 	wait_for_vram_update();
 }
 
-static void erase_high_score(void)
+static void erase_start_screen(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	for (uint8_t i = 0; i < 2; ++i)
+	for (uint8_t y = 0; y < KL_SCREEN_HEIGHT; ++y)
 	{
-		uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + i);
-		memcpy(payload, "           ", 11);
-		wait_for_vram_update();
+		for (uint8_t x = 0; x < KL_SCREEN_WIDTH;)
+		{
+			uint8_t next_piece = KL_SCREEN_WIDTH - x;
+			if (next_piece > KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE)
+			{
+				next_piece = KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
+			}
+			uint8_t *payload = write_vram_update_header_horizontally(next_piece, x, y);
+			memset(payload, ' ', next_piece);
+			wait_for_vram_update();
+			x += next_piece;
+		}
 	}
 }
 
@@ -1659,14 +1670,6 @@ static void print_settings(void)
 	}
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
 	globals.screen_state.start_screen.last_printed_point_highlight = globals.screen_state.start_screen.current_menu_point;
-}
-
-static void erase_settings(void)
-{
-	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
-	memcpy(payload, "           ", 11);
-	wait_for_vram_update();
 }
 
 static void print_start_screen(void)
@@ -1883,8 +1886,7 @@ static void print_game_screen(void)
 	}
 	if (!globals.screen_state.game_screen.rendering.has_printed_fixed_elements)
 	{
-		erase_high_score();
-		erase_settings();
+		erase_start_screen();
 		print_field_borders();
 		print_statistics_legend();
 		globals.screen_state.game_screen.rendering.has_printed_fixed_elements = true;
