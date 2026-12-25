@@ -84,7 +84,9 @@ enum : uint8_t
 #define KL_SETTING_RNG_COUNT 3
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
-#define KL_MAX_START_LEVEL 16
+#define KL_MAX_START_LEVEL 29
+#define KL_MIN_SPEED_SETTING 0
+#define KL_MAX_SPEED_SETTING 5
 
 #ifdef KL_DEBUG
 static volatile uint16_t kl_failure_line;
@@ -219,13 +221,15 @@ typedef enum : uint8_t
 {
 	KL_MENU_POINT_RNG,
 	KL_MENU_POINT_START_LEVEL,
+	KL_MENU_POINT_SPEED,
 	KL_NUMBER_OF_MENU_POINTS
 } kl_menu_point;
 
 typedef struct
 {
-	uint8_t current_start_level_setting;
 	kl_setting_rng current_rng_setting;
+	uint8_t current_start_level_setting;
+	kl_timespan speed;
 } kl_settings;
 
 typedef struct
@@ -233,8 +237,7 @@ typedef struct
 	bool has_printed_high_score;
 	bool has_printed_rng_setting;
 	kl_settings settings;
-	uint8_t last_printed_start_level;
-	kl_setting_rng last_printed_rng_setting;
+	kl_settings last_printed_settings;
 	kl_menu_point current_menu_point;
 	kl_menu_point last_printed_point_highlight;
 	bool was_up_pressed;
@@ -1078,8 +1081,11 @@ static bool fall_one_line(kl_visible_state *visible)
 
 static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 {
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	KL_ASSERT(globals.screen_state.game_screen.logic.settings.speed >= KL_MIN_SPEED_SETTING);
+	KL_ASSERT(globals.screen_state.game_screen.logic.settings.speed <= KL_MAX_SPEED_SETTING);
 	const kl_timespan base_interval = 22;
-	const kl_timespan min_interval = 6;
+	const kl_timespan min_interval = KL_MAX_SPEED_SETTING + 1 - globals.screen_state.game_screen.logic.settings.speed;
 	const kl_timespan speedup = level;
 	const kl_timespan max_speedup = base_interval - min_interval;
 	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
@@ -1186,6 +1192,31 @@ static void change_setting(const bool is_increasing)
 			else
 			{
 				start_screen->settings.current_start_level_setting--;
+			}
+		}
+		break;
+
+	case KL_MENU_POINT_SPEED:
+		if (is_increasing)
+		{
+			if (start_screen->settings.speed >= KL_MAX_SPEED_SETTING)
+			{
+				start_screen->settings.speed = KL_MIN_SPEED_SETTING;
+			}
+			else
+			{
+				start_screen->settings.speed++;
+			}
+		}
+		else
+		{
+			if (start_screen->settings.speed == KL_MIN_SPEED_SETTING)
+			{
+				start_screen->settings.speed = KL_MAX_SPEED_SETTING;
+			}
+			else
+			{
+				start_screen->settings.speed--;
 			}
 		}
 		break;
@@ -1706,20 +1737,28 @@ static void print_menu_point(const kl_menu_point point)
 	switch (point)
 	{
 	case KL_MENU_POINT_RNG:
-		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == start_screen_state->settings.current_rng_setting))
+		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_settings.current_rng_setting == start_screen_state->settings.current_rng_setting))
 		{
 			return;
 		}
 		start_screen_state->has_printed_rng_setting = true;
-		start_screen_state->last_printed_rng_setting = start_screen_state->settings.current_rng_setting;
+		start_screen_state->last_printed_settings.current_rng_setting = start_screen_state->settings.current_rng_setting;
 		break;
 
 	case KL_MENU_POINT_START_LEVEL:
-		if (start_screen_state->last_printed_start_level == start_screen_state->settings.current_start_level_setting)
+		if (start_screen_state->last_printed_settings.current_start_level_setting == start_screen_state->settings.current_start_level_setting)
 		{
 			return;
 		}
-		start_screen_state->last_printed_start_level = start_screen_state->settings.current_start_level_setting;
+		start_screen_state->last_printed_settings.current_start_level_setting = start_screen_state->settings.current_start_level_setting;
+		break;
+
+	case KL_MENU_POINT_SPEED:
+		if (start_screen_state->last_printed_settings.speed == start_screen_state->settings.speed)
+		{
+			return;
+		}
+		start_screen_state->last_printed_settings.speed = start_screen_state->settings.speed;
 		break;
 
 	default:
@@ -1737,7 +1776,7 @@ static void print_menu_point(const kl_menu_point point)
 		payload[2] = 'G';
 		payload[3] = ':';
 		payload[4] = ' ';
-		switch (start_screen_state->settings.current_rng_setting)
+		switch (start_screen_state->last_printed_settings.current_rng_setting)
 		{
 		case KL_SETTING_RNG_RANDOM:
 			memcpy(&payload[5], "Random", 6);
@@ -1765,6 +1804,20 @@ static void print_menu_point(const kl_menu_point point)
 		payload[5] = ':';
 		memset(&payload[6], ' ', 4);
 		format_u16((char *)&payload[7], start_screen_state->settings.current_start_level_setting);
+		break;
+	}
+
+	case KL_MENU_POINT_SPEED:
+	{
+		uint8_t *payload = write_vram_update_header_horizontally(10, label_x, y);
+		payload[0] = 'S';
+		payload[1] = 'p';
+		payload[2] = 'e';
+		payload[3] = 'e';
+		payload[4] = 'd';
+		payload[5] = ':';
+		memset(&payload[6], ' ', 4);
+		format_u16((char *)&payload[7], start_screen_state->settings.speed);
 		break;
 	}
 
@@ -2027,8 +2080,9 @@ int main(void)
 	clear_last_field_on_screen();
 	globals.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
 	globals.screen_state.start_screen.last_printed_point_highlight = KL_NUMBER_OF_MENU_POINTS;
-	globals.screen_state.start_screen.last_printed_start_level = 0xff;
-	globals.screen_state.start_screen.last_printed_rng_setting = KL_SETTING_RNG_COUNT;
+	globals.screen_state.start_screen.last_printed_settings.current_start_level_setting = 0xff;
+	globals.screen_state.start_screen.last_printed_settings.current_rng_setting = KL_SETTING_RNG_COUNT;
+	globals.screen_state.start_screen.last_printed_settings.speed = 0xff;
 	while (1)
 	{
 		switch (globals.current_screen)
