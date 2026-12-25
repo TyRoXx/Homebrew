@@ -32,7 +32,8 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_TILE_CORNER_TOP_RIGHT 0x87
 #define KL_TILE_BORDER_HORIZONTAL_TOP 0x88
 #define KL_TILE_BLOCK_DESIGN_1 0x89
-#define KL_TILE_FIELD_BACKGROUND 0x8A
+#define KL_TILE_BLOCK_DESIGN_2 0x8A
+#define KL_TILE_FIELD_BACKGROUND 0x8B
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_OFFSET 0x03C0
 #define KL_NAMETABLE_ATTRIBUTE_TABLE_WIDTH 8
 #define KL_FIELD_WIDTH 10
@@ -106,6 +107,7 @@ typedef bool kl_neutral_field_cell;
 #define KL_DESIGNED_FIELD_CELL_EMPTY 0
 #define KL_DESIGNED_FIELD_CELL_0 1
 #define KL_DESIGNED_FIELD_CELL_1 2
+#define KL_DESIGNED_FIELD_CELL_2 3
 
 typedef uint8_t kl_designed_field_cell;
 
@@ -651,7 +653,7 @@ static void write_row_cell(kl_field_row *row, const uint8_t x, const kl_designed
 	const uint8_t cell_index = x / 4;
 	const uint8_t bit_offset = (x % 4) * 2;
 	KL_ASSERT(x < KL_FIELD_WIDTH);
-	KL_ASSERT(value <= KL_DESIGNED_FIELD_CELL_1);
+	KL_ASSERT(value <= KL_DESIGNED_FIELD_CELL_2);
 	row->cells[cell_index] = (row->cells[cell_index] & ~(0x03 << bit_offset)) | (value << bit_offset);
 }
 
@@ -677,6 +679,8 @@ static uint8_t get_tile_for_block_design(const kl_designed_field_cell design)
 		return KL_TILE_BLOCK_DESIGN_0;
 	case KL_DESIGNED_FIELD_CELL_1:
 		return KL_TILE_BLOCK_DESIGN_1;
+	case KL_DESIGNED_FIELD_CELL_2:
+		return KL_TILE_BLOCK_DESIGN_2;
 	default:
 		KL_UNREACHABLE();
 	}
@@ -840,19 +844,19 @@ static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const 
 		break;
 	case KL_SHAPE_T:
 		*shape = t_shape;
-		*design = KL_DESIGNED_FIELD_CELL_0;
+		*design = KL_DESIGNED_FIELD_CELL_2;
 		break;
 	case KL_SHAPE_L:
 		*shape = l_shape;
-		*design = KL_DESIGNED_FIELD_CELL_1;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	case KL_SHAPE_J:
 		*shape = j_shape;
-		*design = KL_DESIGNED_FIELD_CELL_0;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case KL_SHAPE_S:
 		*shape = s_shape;
-		*design = KL_DESIGNED_FIELD_CELL_1;
+		*design = KL_DESIGNED_FIELD_CELL_2;
 		break;
 	case KL_SHAPE_Z:
 		*shape = z_shape;
