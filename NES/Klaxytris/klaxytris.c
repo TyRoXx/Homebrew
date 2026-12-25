@@ -216,6 +216,8 @@ typedef struct
 typedef struct
 {
 	kl_setting_rng last_printed_rng_setting;
+	bool has_printed_high_score;
+	bool has_printed_rng_setting;
 } kl_start_screen_state;
 
 typedef struct
@@ -267,11 +269,9 @@ typedef struct
 {
 	kl_screen_state_union screen_state;
 	kl_screen current_screen;
-	bool has_printed_high_score;
 	bool is_start_pressed;
 	bool is_select_pressed;
 	kl_screen last_configured_bg_palette;
-	bool has_printed_rng_setting;
 	kl_message last_message_printed;
 	kl_setting_rng current_rng_setting;
 	kl_timespan frame_counter;
@@ -1495,13 +1495,13 @@ static void print_message(const kl_message message)
 static void print_high_score(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
-	if (globals.has_printed_high_score)
+	if (globals.screen_state.start_screen.has_printed_high_score)
 	{
 		return;
 	}
 	kl_highscore_entry highscore;
 	load_high_score(&highscore);
-	globals.has_printed_high_score = true;
+	globals.screen_state.start_screen.has_printed_high_score = true;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
 	payload[0] = 'H';
 	payload[1] = 'i';
@@ -1527,11 +1527,6 @@ static void print_high_score(void)
 static void erase_high_score(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	if (!globals.has_printed_high_score)
-	{
-		return;
-	}
-	globals.has_printed_high_score = false;
 	for (uint8_t i = 0; i < 2; ++i)
 	{
 		uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + i);
@@ -1544,11 +1539,11 @@ static void print_settings(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
 	kl_start_screen_state *start_screen_state = &globals.screen_state.start_screen;
-	if (globals.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.current_rng_setting))
+	if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.current_rng_setting))
 	{
 		return;
 	}
-	globals.has_printed_rng_setting = true;
+	start_screen_state->has_printed_rng_setting = true;
 	start_screen_state->last_printed_rng_setting = globals.current_rng_setting;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	payload[0] = 'R';
@@ -1574,11 +1569,6 @@ static void print_settings(void)
 static void erase_settings(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	if (!globals.has_printed_rng_setting)
-	{
-		return;
-	}
-	globals.has_printed_rng_setting = false;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	memcpy(payload, "           ", 11);
 	wait_for_vram_update();
@@ -1796,10 +1786,10 @@ static void print_game_screen(void)
 		}
 		break;
 	}
-	erase_high_score();
-	erase_settings();
 	if (!globals.screen_state.game_screen.rendering.has_printed_fixed_elements)
 	{
+		erase_high_score();
+		erase_settings();
 		print_field_borders();
 		print_statistics_legend();
 		globals.screen_state.game_screen.rendering.has_printed_fixed_elements = true;
