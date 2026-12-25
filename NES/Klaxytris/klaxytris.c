@@ -267,20 +267,20 @@ typedef struct
 {
 	kl_screen_state_union screen_state;
 	kl_screen current_screen;
+	bool has_printed_high_score;
+	bool is_start_pressed;
+	bool is_select_pressed;
+	kl_screen last_configured_bg_palette;
 } kl_screen_state;
 
-static bool has_printed_high_score;
 static kl_screen_state screen_state;
 static kl_timespan frame_counter = 0;
-static bool is_start_pressed = false;
-static bool is_select_pressed = false;
 static bool has_seeded_rng = false;
 static uint32_t rng_state;
 static kl_message last_message_printed = KL_MESSAGE_NONE;
 static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
 static bool has_printed_rng_setting = false;
 static kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
-static kl_screen last_configured_bg_palette;
 
 static uint8_t update_list[100];
 static uint8_t update_list_used = 0;
@@ -1052,13 +1052,13 @@ static void toggle_settings(void)
 
 static void update_logic(const uint8_t pad)
 {
-	const bool was_start_pressed = is_start_pressed;
-	const bool was_select_pressed = is_select_pressed;
-	is_start_pressed = pad & PAD_START;
-	is_select_pressed = pad & PAD_SELECT;
+	const bool was_start_pressed = screen_state.is_start_pressed;
+	const bool was_select_pressed = screen_state.is_select_pressed;
+	screen_state.is_start_pressed = pad & PAD_START;
+	screen_state.is_select_pressed = pad & PAD_SELECT;
 	if (screen_state.current_screen == KL_SCREEN_START)
 	{
-		if (!was_select_pressed && is_select_pressed)
+		if (!was_select_pressed && screen_state.is_select_pressed)
 		{
 			toggle_settings();
 		}
@@ -1067,7 +1067,7 @@ static void update_logic(const uint8_t pad)
 	{
 	case KL_SCREEN_START:
 	case KL_SCREEN_GAME_OVER:
-		if (is_start_pressed || (pad & PAD_A))
+		if (screen_state.is_start_pressed || (pad & PAD_A))
 		{
 			if (!has_seeded_rng)
 			{
@@ -1102,13 +1102,13 @@ static void update_logic(const uint8_t pad)
 		const kl_timespan delta = 1;
 		if (game_screen->logic.is_paused)
 		{
-			if (!was_start_pressed && is_start_pressed)
+			if (!was_start_pressed && screen_state.is_start_pressed)
 			{
 				game_screen->logic.is_paused = false;
 			}
 			return;
 		}
-		if (!was_start_pressed && is_start_pressed)
+		if (!was_start_pressed && screen_state.is_start_pressed)
 		{
 			game_screen->logic.is_paused = true;
 			return;
@@ -1291,9 +1291,9 @@ static kl_block_color_scheme get_block_color_scheme_on_level(const uint8_t level
 
 static void configure_bg_palette(void)
 {
-	if (last_configured_bg_palette == screen_state.current_screen)
+	if (screen_state.last_configured_bg_palette == screen_state.current_screen)
 	{
-		switch (last_configured_bg_palette)
+		switch (screen_state.last_configured_bg_palette)
 		{
 		case KL_SCREEN_START:
 			break;
@@ -1314,12 +1314,12 @@ static void configure_bg_palette(void)
 		}
 		return;
 	}
-	last_configured_bg_palette = screen_state.current_screen;
+	screen_state.last_configured_bg_palette = screen_state.current_screen;
 	for (uint8_t y = 0; y < (KL_SCREEN_HEIGHT_IN_TILES + 3) / 4; ++y)
 	{
 		for (uint8_t x = 0; x < (KL_SCREEN_WIDTH_IN_TILES + 3) / 4; ++x)
 		{
-			switch (last_configured_bg_palette)
+			switch (screen_state.last_configured_bg_palette)
 			{
 			case KL_SCREEN_START:
 				set_bg_palette_entry(x, y, make_bg_palette_entry(0, 0, 0, 0));
@@ -1474,13 +1474,13 @@ static void print_message(const kl_message message)
 static void print_high_score(void)
 {
 	KL_ASSERT(screen_state.current_screen == KL_SCREEN_START);
-	if (has_printed_high_score)
+	if (screen_state.has_printed_high_score)
 	{
 		return;
 	}
 	kl_highscore_entry highscore;
 	load_high_score(&highscore);
-	has_printed_high_score = true;
+	screen_state.has_printed_high_score = true;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y);
 	payload[0] = 'H';
 	payload[1] = 'i';
@@ -1506,11 +1506,11 @@ static void print_high_score(void)
 static void erase_high_score(void)
 {
 	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	if (!has_printed_high_score)
+	if (!screen_state.has_printed_high_score)
 	{
 		return;
 	}
-	has_printed_high_score = false;
+	screen_state.has_printed_high_score = false;
 	for (uint8_t i = 0; i < 2; ++i)
 	{
 		uint8_t *payload = write_vram_update_header_horizontally(11, KL_HIGH_SCORE_POSITION_X, KL_HIGH_SCORE_POSITION_Y + i);
