@@ -7,7 +7,9 @@
                 "${workspaceFolder}/../llvm-mos/mos-platform/nes/include",
                 "${workspaceFolder}/../llvm-mos/mos-platform/common/include"
             ],
-            "defines": [],
+            "defines": [
+                "KL_DEBUG"
+            ],
             "compilerPath": "${workspaceFolder}/../llvm-mos/bin/clang-24",
             "cStandard": "c23",
             "cppStandard": "gnu++17",
