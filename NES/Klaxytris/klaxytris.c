@@ -228,7 +228,7 @@ typedef struct
 	bool is_rotate_left_button_down;
 	bool is_rotate_right_button_down;
 	kl_visible_state visible_state;
-	kl_visible_state game_state_snapshot_for_printing;
+	kl_visible_state visible_state_snapshot_for_printing;
 	kl_field field_including_falling_piece;
 	kl_shape piece_printing;
 	kl_designed_field_cell piece_printing_design;
@@ -1305,7 +1305,7 @@ static void configure_bg_palette(void)
 			break;
 		case KL_SCREEN_GAME:
 		{
-			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
+			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing.level);
 			if (globals.screen_state.game_screen.rendering.last_configured_block_colors.color_2 != block_colors.color_2 ||
 				globals.screen_state.game_screen.rendering.last_configured_block_colors.color_3 != block_colors.color_3)
 			{
@@ -1710,7 +1710,7 @@ static void print_next_piece(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-	const kl_visible_state *const visible = &game_screen->logic.game_state_snapshot_for_printing;
+	const kl_visible_state *const visible = &game_screen->logic.visible_state_snapshot_for_printing;
 	if (visible->next_piece == game_screen->rendering.last_next_piece_on_screen)
 	{
 		return;
@@ -1748,7 +1748,7 @@ static void print_statistics(void)
 	print_statistics_legend();
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-	const kl_statistics *const statistics = &game_screen->logic.game_state_snapshot_for_printing.statistics;
+	const kl_statistics *const statistics = &game_screen->logic.visible_state_snapshot_for_printing.statistics;
 	for (uint8_t i = 0; i < KL_SHAPE_COUNT; ++i)
 	{
 		if (statistics->pieces_spawned[i] == game_screen->rendering.last_statistics_on_screen.pieces_spawned[i])
@@ -1784,10 +1784,10 @@ static void print_game_screen(void)
 	}
 	erase_high_score();
 	erase_settings();
-	print_score(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.score);
-	print_level(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.level);
-	print_lines_cleared(globals.screen_state.game_screen.logic.game_state_snapshot_for_printing.lines_cleared);
-	print_field(&globals.screen_state.game_screen.logic.game_state_snapshot_for_printing);
+	print_score(globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing.score);
+	print_level(globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing.level);
+	print_lines_cleared(globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing.lines_cleared);
+	print_field(&globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
 	print_statistics();
@@ -1814,7 +1814,7 @@ int main(void)
 		case KL_SCREEN_START:
 			break;
 		case KL_SCREEN_GAME:
-			globals.screen_state.game_screen.logic.game_state_snapshot_for_printing = globals.screen_state.game_screen.logic.visible_state;
+			globals.screen_state.game_screen.logic.visible_state_snapshot_for_printing = globals.screen_state.game_screen.logic.visible_state;
 			break;
 		}
 		configure_bg_palette();
