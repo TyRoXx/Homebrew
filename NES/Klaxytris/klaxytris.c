@@ -214,7 +214,7 @@ typedef struct
 
 typedef struct
 {
-	int dummy;
+	kl_setting_rng last_printed_rng_setting;
 } kl_start_screen_state;
 
 typedef struct
@@ -271,6 +271,7 @@ typedef struct
 	bool is_start_pressed;
 	bool is_select_pressed;
 	kl_screen last_configured_bg_palette;
+	bool has_printed_rng_setting;
 } kl_screen_state;
 
 static kl_screen_state screen_state;
@@ -279,8 +280,6 @@ static bool has_seeded_rng = false;
 static uint32_t rng_state;
 static kl_message last_message_printed = KL_MESSAGE_NONE;
 static kl_setting_rng current_rng_setting = KL_SETTING_RNG_RANDOM;
-static bool has_printed_rng_setting = false;
-static kl_setting_rng last_printed_rng_setting = KL_SETTING_RNG_RANDOM;
 
 static uint8_t update_list[100];
 static uint8_t update_list_used = 0;
@@ -1522,12 +1521,13 @@ static void erase_high_score(void)
 static void print_settings(void)
 {
 	KL_ASSERT(screen_state.current_screen == KL_SCREEN_START);
-	if (has_printed_rng_setting && (last_printed_rng_setting == current_rng_setting))
+	kl_start_screen_state *start_screen_state = &screen_state.screen_state.start_screen;
+	if (screen_state.has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == current_rng_setting))
 	{
 		return;
 	}
-	has_printed_rng_setting = true;
-	last_printed_rng_setting = current_rng_setting;
+	screen_state.has_printed_rng_setting = true;
+	start_screen_state->last_printed_rng_setting = current_rng_setting;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	payload[0] = 'R';
 	payload[1] = 'N';
@@ -1552,11 +1552,11 @@ static void print_settings(void)
 static void erase_settings(void)
 {
 	KL_ASSERT(screen_state.current_screen == KL_SCREEN_GAME || screen_state.current_screen == KL_SCREEN_GAME_OVER);
-	if (!has_printed_rng_setting)
+	if (!screen_state.has_printed_rng_setting)
 	{
 		return;
 	}
-	has_printed_rng_setting = false;
+	screen_state.has_printed_rng_setting = false;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	memcpy(payload, "           ", 11);
 	wait_for_vram_update();
