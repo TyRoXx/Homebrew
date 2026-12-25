@@ -213,12 +213,23 @@ typedef struct
 	uint8_t color_3;
 } kl_block_color_scheme;
 
+typedef enum : uint8_t
+{
+	KL_MENU_POINT_RNG,
+	KL_MENU_POINT_START_LEVEL,
+	KL_NUMBER_OF_MENU_POINTS
+} kl_menu_point;
+
 typedef struct
 {
-	kl_setting_rng last_printed_rng_setting;
 	bool has_printed_high_score;
 	bool has_printed_rng_setting;
+	uint8_t current_start_level_setting;
+	uint8_t last_printed_start_level;
 	kl_setting_rng current_rng_setting;
+	kl_setting_rng last_printed_rng_setting;
+	kl_menu_point current_menu_point;
+	kl_menu_point last_printed_point_highlight;
 } kl_start_screen_state;
 
 typedef struct
@@ -1550,35 +1561,100 @@ static void erase_high_score(void)
 	}
 }
 
-static void print_settings(void)
+static void print_menu_point(const kl_menu_point point)
 {
+	KL_ASSERT(point < KL_NUMBER_OF_MENU_POINTS);
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
 	kl_start_screen_state *start_screen_state = &globals.screen_state.start_screen;
-	if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.screen_state.start_screen.current_rng_setting))
+	const uint8_t x = KL_SETTINGS_SCREEN_POSITION_X;
+	const uint8_t y = KL_SETTINGS_SCREEN_POSITION_Y + (2 * point);
+
+	if (start_screen_state->current_menu_point != start_screen_state->last_printed_point_highlight)
 	{
-		return;
+		uint8_t *payload = write_vram_update_header_horizontally(2, x, y);
+		payload[0] = (start_screen_state->current_menu_point == point) ? '>' : ' ';
+		payload[1] = ' ';
+		wait_for_vram_update();
 	}
-	start_screen_state->has_printed_rng_setting = true;
-	start_screen_state->last_printed_rng_setting = globals.screen_state.start_screen.current_rng_setting;
-	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
-	payload[0] = 'R';
-	payload[1] = 'N';
-	payload[2] = 'G';
-	payload[3] = ':';
-	payload[4] = ' ';
-	switch (globals.screen_state.start_screen.current_rng_setting)
+
+	switch (point)
 	{
-	case KL_SETTING_RNG_RANDOM:
-		memcpy(&payload[5], "Random", 6);
+	case KL_MENU_POINT_RNG:
+		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == start_screen_state->current_rng_setting))
+		{
+			return;
+		}
+		start_screen_state->has_printed_rng_setting = true;
+		start_screen_state->last_printed_rng_setting = start_screen_state->current_rng_setting;
 		break;
-	case KL_SETTING_RNG_FAIR:
-		memcpy(&payload[5], "Fair  ", 6);
+
+	case KL_MENU_POINT_START_LEVEL:
+		if (start_screen_state->last_printed_start_level == start_screen_state->current_start_level_setting)
+		{
+			return;
+		}
+		start_screen_state->last_printed_start_level = start_screen_state->current_start_level_setting;
 		break;
-	case KL_SETTING_RNG_BAD:
-		memcpy(&payload[5], "Bad   ", 6);
+
+	default:
+		KL_UNREACHABLE();
+	}
+
+	const uint8_t label_x = x + 2;
+	switch (point)
+	{
+	case KL_MENU_POINT_RNG:
+	{
+		uint8_t *payload = write_vram_update_header_horizontally(11, label_x, y);
+		payload[0] = 'R';
+		payload[1] = 'N';
+		payload[2] = 'G';
+		payload[3] = ':';
+		payload[4] = ' ';
+		switch (start_screen_state->current_rng_setting)
+		{
+		case KL_SETTING_RNG_RANDOM:
+			memcpy(&payload[5], "Random", 6);
+			break;
+		case KL_SETTING_RNG_FAIR:
+			memcpy(&payload[5], "Fair  ", 6);
+			break;
+		case KL_SETTING_RNG_BAD:
+			memcpy(&payload[5], "Bad   ", 6);
+			break;
+		}
 		break;
 	}
+
+	case KL_MENU_POINT_START_LEVEL:
+	{
+		uint8_t *payload = write_vram_update_header_horizontally(10, label_x, y);
+		payload[0] = 'L';
+		payload[1] = 'e';
+		payload[2] = 'v';
+		payload[3] = 'e';
+		payload[4] = 'l';
+		payload[5] = ':';
+		memset(&payload[6], ' ', 4);
+		format_u16((char *)&payload[7], start_screen_state->current_start_level_setting);
+		break;
+	}
+
+	default:
+		KL_UNREACHABLE();
+	}
+
 	wait_for_vram_update();
+}
+
+static void print_settings(void)
+{
+	for (uint8_t i = 0; i < KL_NUMBER_OF_MENU_POINTS; ++i)
+	{
+		print_menu_point((kl_menu_point)i);
+	}
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	globals.screen_state.start_screen.last_printed_point_highlight = globals.screen_state.start_screen.current_menu_point;
 }
 
 static void erase_settings(void)
@@ -1831,6 +1907,9 @@ int main(void)
 	ppu_on_all();
 	clear_last_field_on_screen();
 	globals.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
+	globals.screen_state.start_screen.last_printed_point_highlight = KL_NUMBER_OF_MENU_POINTS;
+	globals.screen_state.start_screen.last_printed_start_level = 0xff;
+	globals.screen_state.start_screen.last_printed_rng_setting = KL_SETTING_RNG_COUNT;
 	while (1)
 	{
 		switch (globals.current_screen)
