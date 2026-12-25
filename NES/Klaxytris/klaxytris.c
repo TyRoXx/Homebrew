@@ -218,6 +218,7 @@ typedef struct
 	kl_setting_rng last_printed_rng_setting;
 	bool has_printed_high_score;
 	bool has_printed_rng_setting;
+	kl_setting_rng current_rng_setting;
 } kl_start_screen_state;
 
 typedef struct
@@ -233,6 +234,7 @@ typedef struct
 	bool is_rotate_right_button_down;
 	kl_visible_state visible_state;
 	uint16_t pieces_placed_on_current_level;
+	kl_setting_rng current_rng_setting;
 } kl_game_logic_state;
 
 typedef struct
@@ -273,7 +275,6 @@ typedef struct
 	bool is_select_pressed;
 	kl_screen last_configured_bg_palette;
 	kl_message last_message_printed;
-	kl_setting_rng current_rng_setting;
 	kl_timespan frame_counter;
 	bool has_seeded_rng;
 	uint32_t rng_state;
@@ -753,7 +754,8 @@ static kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics
 static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
 	KL_ASSERT(bag->next_shape_index <= KL_SHAPE_BAG_SIZE);
-	switch (globals.current_rng_setting)
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	switch (globals.screen_state.game_screen.logic.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		if (bag->next_shape_index >= 1)
@@ -1064,8 +1066,9 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 
 static void toggle_settings(void)
 {
-	KL_ASSERT(globals.current_rng_setting < KL_SETTING_RNG_COUNT);
-	globals.current_rng_setting = (globals.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	KL_ASSERT(globals.screen_state.start_screen.current_rng_setting < KL_SETTING_RNG_COUNT);
+	globals.screen_state.start_screen.current_rng_setting = (globals.screen_state.start_screen.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
 static void check_game_reset(const uint8_t pad)
@@ -1077,9 +1080,21 @@ static void check_game_reset(const uint8_t pad)
 			seed_rng_from_frame_counter();
 			globals.has_seeded_rng = true;
 		}
+		kl_setting_rng rng_setting;
+		switch (globals.current_screen)
+		{
+		case KL_SCREEN_START:
+			rng_setting = globals.screen_state.start_screen.current_rng_setting;
+			break;
+		case KL_SCREEN_GAME:
+			rng_setting = globals.screen_state.game_screen.logic.current_rng_setting;
+			break;
+		}
 		globals.current_screen = KL_SCREEN_GAME;
 		kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 		memset(&game_screen->logic, 0, sizeof(game_screen->logic));
+		// remember the RNG setting
+		game_screen->logic.current_rng_setting = rng_setting;
 		// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 		memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
 		game_screen->logic.visible_state.score = 0;
@@ -1539,19 +1554,19 @@ static void print_settings(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
 	kl_start_screen_state *start_screen_state = &globals.screen_state.start_screen;
-	if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.current_rng_setting))
+	if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == globals.screen_state.start_screen.current_rng_setting))
 	{
 		return;
 	}
 	start_screen_state->has_printed_rng_setting = true;
-	start_screen_state->last_printed_rng_setting = globals.current_rng_setting;
+	start_screen_state->last_printed_rng_setting = globals.screen_state.start_screen.current_rng_setting;
 	uint8_t *payload = write_vram_update_header_horizontally(11, KL_SETTINGS_SCREEN_POSITION_X, KL_SETTINGS_SCREEN_POSITION_Y);
 	payload[0] = 'R';
 	payload[1] = 'N';
 	payload[2] = 'G';
 	payload[3] = ':';
 	payload[4] = ' ';
-	switch (globals.current_rng_setting)
+	switch (globals.screen_state.start_screen.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		memcpy(&payload[5], "Random", 6);
