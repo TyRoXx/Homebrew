@@ -274,16 +274,15 @@ typedef struct
 	bool has_printed_rng_setting;
 	kl_message last_message_printed;
 	kl_setting_rng current_rng_setting;
+	kl_timespan frame_counter;
+	bool has_seeded_rng;
+	uint32_t rng_state;
+	uint8_t update_list[100];
+	uint8_t update_list_used;
+	uint16_t update_list_cycles;
 } kl_screen_state;
 
 static kl_screen_state screen_state;
-static kl_timespan frame_counter = 0;
-static bool has_seeded_rng = false;
-static uint32_t rng_state;
-
-static uint8_t update_list[100];
-static uint8_t update_list_used = 0;
-static uint16_t update_list_cycles = 0;
 
 typedef struct
 {
@@ -481,17 +480,17 @@ static void save_high_score(const uint16_t high_score, const uint8_t level)
 
 static void seed_rng_from_frame_counter(void)
 {
-	rng_state = 0x9e3779b9UL ^ frame_counter;
+	screen_state.rng_state = 0x9e3779b9UL ^ screen_state.frame_counter;
 }
 
 static uint8_t next_random_u8(void)
 {
 	// AI generated Xorshift RNG as a replacement for the terrible rand8() function
-	uint32_t value = rng_state;
+	uint32_t value = screen_state.rng_state;
 	value ^= value << 13;
 	value ^= value >> 17;
 	value ^= value << 5;
-	rng_state = value;
+	screen_state.rng_state = value;
 	value *= 0x9e3779bbUL;
 	return (uint8_t)(value >> 24);
 }
@@ -515,17 +514,17 @@ static bool is_update_list_full(void)
 {
 	const uint8_t max_update_size = 3 + KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE + 1;
 	const uint16_t max_update_cycles = KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
-	return (update_list_used + max_update_size + 1) > sizeof(update_list) ||
-		   (update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
+	return (screen_state.update_list_used + max_update_size + 1) > sizeof(screen_state.update_list) ||
+		   (screen_state.update_list_cycles + max_update_cycles) > KL_VRAM_UPDATE_CYCLE_BUDGET;
 }
 
 static uint8_t *allocate_vram_update_1_byte_payload(void)
 {
-	KL_ASSERT(update_list_used + 3 + 1 <= sizeof(update_list));
-	KL_ASSERT(update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES <= KL_VRAM_UPDATE_CYCLE_BUDGET);
-	uint8_t *update = update_list + update_list_used;
-	update_list_used += 3;
-	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
+	KL_ASSERT(screen_state.update_list_used + 3 + 1 <= sizeof(screen_state.update_list));
+	KL_ASSERT(screen_state.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	uint8_t *update = screen_state.update_list + screen_state.update_list_used;
+	screen_state.update_list_used += 3;
+	screen_state.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES;
 	update[3] = NT_UPD_EOF;
 	return update;
 }
@@ -533,11 +532,11 @@ static uint8_t *allocate_vram_update_1_byte_payload(void)
 static uint8_t *allocate_vram_update_dynamic_payload(const uint8_t payload_size)
 {
 	KL_ASSERT(payload_size > 0 && payload_size <= KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE);
-	KL_ASSERT(update_list_used + 3 + payload_size + 1 <= sizeof(update_list));
-	KL_ASSERT(update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size <= KL_VRAM_UPDATE_CYCLE_BUDGET);
-	uint8_t *update = update_list + update_list_used;
-	update_list_used += 3 + payload_size;
-	update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
+	KL_ASSERT(screen_state.update_list_used + 3 + payload_size + 1 <= sizeof(screen_state.update_list));
+	KL_ASSERT(screen_state.update_list_cycles + KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size <= KL_VRAM_UPDATE_CYCLE_BUDGET);
+	uint8_t *update = screen_state.update_list + screen_state.update_list_used;
+	screen_state.update_list_used += 3 + payload_size;
+	screen_state.update_list_cycles += KL_VRAM_UPDATE_BASE_CYCLES + KL_VRAM_UPDATE_BYTE_CYCLES * payload_size;
 	update[2] = payload_size;
 	update[3 + payload_size] = NT_UPD_EOF;
 	return update;
@@ -1068,10 +1067,10 @@ static void update_logic(const uint8_t pad)
 	case KL_SCREEN_GAME_OVER:
 		if (screen_state.is_start_pressed || (pad & PAD_A))
 		{
-			if (!has_seeded_rng)
+			if (!screen_state.has_seeded_rng)
 			{
 				seed_rng_from_frame_counter();
-				has_seeded_rng = true;
+				screen_state.has_seeded_rng = true;
 			}
 			screen_state.current_screen = KL_SCREEN_GAME;
 			kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
@@ -1214,18 +1213,18 @@ static void handle_input(void)
 
 static void flush_vram_update_list(void)
 {
-	if (update_list_used > 0)
+	if (screen_state.update_list_used > 0)
 	{
-		set_vram_update(update_list);
+		set_vram_update(screen_state.update_list);
 	}
 	// use gray_line for performance debugging
 	// gray_line();
 	ppu_wait_nmi();
 	set_vram_update(nullptr);
-	update_list[0] = NT_UPD_EOF;
-	update_list_used = 0;
-	update_list_cycles = 0;
-	++frame_counter;
+	screen_state.update_list[0] = NT_UPD_EOF;
+	screen_state.update_list_used = 0;
+	screen_state.update_list_cycles = 0;
+	++screen_state.frame_counter;
 	handle_input();
 }
 
