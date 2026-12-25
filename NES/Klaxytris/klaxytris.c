@@ -235,6 +235,7 @@ typedef struct
 
 typedef struct
 {
+	bool has_printed_fixed_elements;
 	kl_visible_state visible_state_snapshot_for_printing;
 	kl_field field_including_falling_piece;
 	kl_shape piece_printing;
@@ -245,9 +246,7 @@ typedef struct
 	uint16_t last_lines_cleared_printed;
 	kl_falling_piece last_falling_piece_on_screen;
 	kl_field last_field_on_screen;
-	bool has_printed_field_borders;
 	kl_shape_type last_next_piece_on_screen;
-	bool has_printed_statistics_legend;
 	kl_statistics last_statistics_on_screen;
 	kl_block_color_scheme last_configured_block_colors;
 } kl_game_rendering_state;
@@ -1460,12 +1459,6 @@ static void print_field_border_vertically(const uint8_t x, const bool is_right)
 static void print_field_borders(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-	if (game_screen->rendering.has_printed_field_borders)
-	{
-		return;
-	}
-	game_screen->rendering.has_printed_field_borders = true;
 	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y, true);
 	print_field_border_horizontally(KL_FIELD_SCREEN_POSITION_Y + KL_FIELD_HEIGHT - KL_FIELD_INVISIBLE_ROWS + 1, false);
 	print_field_border_vertically(KL_FIELD_SCREEN_POSITION_X - 1, false);
@@ -1749,12 +1742,6 @@ static void print_next_piece(void)
 static void print_statistics_legend(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-	if (game_screen->rendering.has_printed_statistics_legend)
-	{
-		return;
-	}
-	game_screen->rendering.has_printed_statistics_legend = true;
 	for (uint8_t i = 0; i < KL_SHAPE_COUNT; ++i)
 	{
 		print_piece(KL_STATISTICS_SCREEN_POSITION_X, KL_STATISTICS_SCREEN_POSITION_Y + (i * 3), i);
@@ -1773,7 +1760,6 @@ static void print_piece_count(const uint8_t piece_type, const uint16_t count)
 
 static void print_statistics(void)
 {
-	print_statistics_legend();
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	const kl_statistics *const statistics = &game_screen->rendering.visible_state_snapshot_for_printing.statistics;
@@ -1812,11 +1798,16 @@ static void print_game_screen(void)
 	}
 	erase_high_score();
 	erase_settings();
+	if (!globals.screen_state.game_screen.rendering.has_printed_fixed_elements)
+	{
+		print_field_borders();
+		print_statistics_legend();
+		globals.screen_state.game_screen.rendering.has_printed_fixed_elements = true;
+	}
 	print_score(globals.screen_state.game_screen.rendering.visible_state_snapshot_for_printing.score);
 	print_level(globals.screen_state.game_screen.rendering.visible_state_snapshot_for_printing.level);
 	print_lines_cleared(globals.screen_state.game_screen.rendering.visible_state_snapshot_for_printing.lines_cleared);
 	print_field(&globals.screen_state.game_screen.rendering.visible_state_snapshot_for_printing);
-	print_field_borders();
 	print_next_piece();
 	print_statistics();
 }
