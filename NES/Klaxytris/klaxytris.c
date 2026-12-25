@@ -224,11 +224,16 @@ typedef enum : uint8_t
 
 typedef struct
 {
+	uint8_t current_start_level_setting;
+	kl_setting_rng current_rng_setting;
+} kl_settings;
+
+typedef struct
+{
 	bool has_printed_high_score;
 	bool has_printed_rng_setting;
-	uint8_t current_start_level_setting;
+	kl_settings settings;
 	uint8_t last_printed_start_level;
-	kl_setting_rng current_rng_setting;
 	kl_setting_rng last_printed_rng_setting;
 	kl_menu_point current_menu_point;
 	kl_menu_point last_printed_point_highlight;
@@ -251,8 +256,7 @@ typedef struct
 	bool is_rotate_right_button_down;
 	kl_visible_state visible_state;
 	uint16_t pieces_placed_on_current_level;
-	kl_setting_rng current_rng_setting;
-	uint8_t current_start_level_setting;
+	kl_settings settings;
 } kl_game_logic_state;
 
 typedef struct
@@ -773,7 +777,7 @@ static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *sta
 {
 	KL_ASSERT(bag->next_shape_index <= KL_SHAPE_BAG_SIZE);
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	switch (globals.screen_state.game_screen.logic.current_rng_setting)
+	switch (globals.screen_state.game_screen.logic.settings.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		if (bag->next_shape_index >= 1)
@@ -1085,8 +1089,8 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 static void toggle_settings(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
-	KL_ASSERT(globals.screen_state.start_screen.current_rng_setting < KL_SETTING_RNG_COUNT);
-	globals.screen_state.start_screen.current_rng_setting = (globals.screen_state.start_screen.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
+	KL_ASSERT(globals.screen_state.start_screen.settings.current_rng_setting < KL_SETTING_RNG_COUNT);
+	globals.screen_state.start_screen.settings.current_rng_setting = (globals.screen_state.start_screen.settings.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
 static void check_game_reset(const uint8_t pad)
@@ -1098,29 +1102,25 @@ static void check_game_reset(const uint8_t pad)
 			seed_rng_from_frame_counter();
 			globals.has_seeded_rng = true;
 		}
-		kl_setting_rng rng_setting;
-		uint8_t start_level_setting;
+		kl_settings settings;
 		switch (globals.current_screen)
 		{
 		case KL_SCREEN_START:
-			rng_setting = globals.screen_state.start_screen.current_rng_setting;
-			start_level_setting = globals.screen_state.start_screen.current_start_level_setting;
+			settings = globals.screen_state.start_screen.settings;
 			break;
 		case KL_SCREEN_GAME:
-			rng_setting = globals.screen_state.game_screen.logic.current_rng_setting;
-			start_level_setting = globals.screen_state.game_screen.logic.current_start_level_setting;
+			settings = globals.screen_state.game_screen.logic.settings;
 			break;
 		}
 		globals.current_screen = KL_SCREEN_GAME;
 		kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 		memset(&game_screen->logic, 0, sizeof(game_screen->logic));
-		// remember the RNG setting
-		game_screen->logic.current_rng_setting = rng_setting;
-		game_screen->logic.current_start_level_setting = start_level_setting;
+		// remember the settings
+		game_screen->logic.settings = settings;
 		// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 		memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
 		game_screen->logic.visible_state.score = 0;
-		game_screen->logic.visible_state.level = game_screen->logic.current_start_level_setting;
+		game_screen->logic.visible_state.level = game_screen->logic.settings.current_start_level_setting;
 		game_screen->logic.visible_state.lines_cleared = 0;
 		game_screen->logic.visible_state.is_game_over = false;
 		memset(&game_screen->logic.visible_state.statistics, 0, sizeof(game_screen->logic.visible_state.statistics));
@@ -1146,21 +1146,21 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_RNG:
 		if (is_increasing)
 		{
-			start_screen->current_rng_setting++;
-			if (start_screen->current_rng_setting >= KL_NUMBER_OF_RNG_SETTINGS)
+			start_screen->settings.current_rng_setting++;
+			if (start_screen->settings.current_rng_setting >= KL_NUMBER_OF_RNG_SETTINGS)
 			{
-				start_screen->current_rng_setting = 0;
+				start_screen->settings.current_rng_setting = 0;
 			}
 		}
 		else
 		{
-			if (start_screen->current_rng_setting == 0)
+			if (start_screen->settings.current_rng_setting == 0)
 			{
-				start_screen->current_rng_setting = KL_NUMBER_OF_RNG_SETTINGS - 1;
+				start_screen->settings.current_rng_setting = KL_NUMBER_OF_RNG_SETTINGS - 1;
 			}
 			else
 			{
-				start_screen->current_rng_setting--;
+				start_screen->settings.current_rng_setting--;
 			}
 		}
 		break;
@@ -1168,24 +1168,24 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_START_LEVEL:
 		if (is_increasing)
 		{
-			if (start_screen->current_start_level_setting >= KL_MAX_START_LEVEL)
+			if (start_screen->settings.current_start_level_setting >= KL_MAX_START_LEVEL)
 			{
-				start_screen->current_start_level_setting = 0;
+				start_screen->settings.current_start_level_setting = 0;
 			}
 			else
 			{
-				start_screen->current_start_level_setting++;
+				start_screen->settings.current_start_level_setting++;
 			}
 		}
 		else
 		{
-			if (start_screen->current_start_level_setting == 0)
+			if (start_screen->settings.current_start_level_setting == 0)
 			{
-				start_screen->current_start_level_setting = KL_MAX_START_LEVEL;
+				start_screen->settings.current_start_level_setting = KL_MAX_START_LEVEL;
 			}
 			else
 			{
-				start_screen->current_start_level_setting--;
+				start_screen->settings.current_start_level_setting--;
 			}
 		}
 		break;
@@ -1706,20 +1706,20 @@ static void print_menu_point(const kl_menu_point point)
 	switch (point)
 	{
 	case KL_MENU_POINT_RNG:
-		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == start_screen_state->current_rng_setting))
+		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_rng_setting == start_screen_state->settings.current_rng_setting))
 		{
 			return;
 		}
 		start_screen_state->has_printed_rng_setting = true;
-		start_screen_state->last_printed_rng_setting = start_screen_state->current_rng_setting;
+		start_screen_state->last_printed_rng_setting = start_screen_state->settings.current_rng_setting;
 		break;
 
 	case KL_MENU_POINT_START_LEVEL:
-		if (start_screen_state->last_printed_start_level == start_screen_state->current_start_level_setting)
+		if (start_screen_state->last_printed_start_level == start_screen_state->settings.current_start_level_setting)
 		{
 			return;
 		}
-		start_screen_state->last_printed_start_level = start_screen_state->current_start_level_setting;
+		start_screen_state->last_printed_start_level = start_screen_state->settings.current_start_level_setting;
 		break;
 
 	default:
@@ -1737,7 +1737,7 @@ static void print_menu_point(const kl_menu_point point)
 		payload[2] = 'G';
 		payload[3] = ':';
 		payload[4] = ' ';
-		switch (start_screen_state->current_rng_setting)
+		switch (start_screen_state->settings.current_rng_setting)
 		{
 		case KL_SETTING_RNG_RANDOM:
 			memcpy(&payload[5], "Random", 6);
@@ -1764,7 +1764,7 @@ static void print_menu_point(const kl_menu_point point)
 		payload[4] = 'l';
 		payload[5] = ':';
 		memset(&payload[6], ' ', 4);
-		format_u16((char *)&payload[7], start_screen_state->current_start_level_setting);
+		format_u16((char *)&payload[7], start_screen_state->settings.current_start_level_setting);
 		break;
 	}
 
