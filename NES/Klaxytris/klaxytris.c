@@ -1126,6 +1126,119 @@ static void check_game_reset(const uint8_t pad)
 	}
 }
 
+static void update_game(const uint8_t pad, const bool was_start_pressed)
+{
+	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
+	if (game_screen->logic.visible_state.is_game_over)
+	{
+		check_game_reset(pad);
+		return;
+	}
+	const kl_timespan delta = 1;
+	if (game_screen->logic.is_paused)
+	{
+		if (!was_start_pressed && globals.is_start_pressed)
+		{
+			game_screen->logic.is_paused = false;
+		}
+		return;
+	}
+	if (!was_start_pressed && globals.is_start_pressed)
+	{
+		game_screen->logic.is_paused = true;
+		return;
+	}
+	game_screen->logic.next_auto_fall_time += delta;
+	if (game_screen->logic.is_moving_manually)
+	{
+		game_screen->logic.next_manual_move_time += delta;
+	}
+	for (;;)
+	{
+		const kl_timespan auto_fall_interval = calculate_auto_fall_interval(game_screen->logic.visible_state.level);
+		if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
+		{
+			const uint8_t manual_move_interval =
+				game_screen->logic.current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3)
+					? KL_FASTER_MANUAL_MOVE_INTERVAL
+					: KL_INITIAL_MANUAL_MOVE_INTERVAL;
+			if (!game_screen->logic.is_moving_manually)
+			{
+				game_screen->logic.is_moving_manually = true;
+			}
+			if (game_screen->logic.next_manual_move_time >= manual_move_interval)
+			{
+				if (pad & PAD_DOWN)
+				{
+					if (pad & (PAD_LEFT | PAD_RIGHT))
+					{
+						if (try_move(&game_screen->logic.visible_state, 0, 1))
+						{
+							game_screen->logic.push_down_distance++;
+						}
+					}
+					else
+					{
+						if (fall_one_line(&game_screen->logic.visible_state))
+						{
+							game_screen->logic.push_down_distance++;
+							game_screen->logic.next_auto_fall_time = 0;
+						}
+					}
+				}
+				if (pad & PAD_LEFT)
+				{
+					try_move(&game_screen->logic.visible_state, -1, 0);
+				}
+				if (pad & PAD_RIGHT)
+				{
+					try_move(&game_screen->logic.visible_state, 1, 0);
+				}
+				game_screen->logic.next_manual_move_time -= manual_move_interval;
+				game_screen->logic.current_manual_move_duration += manual_move_interval;
+			}
+		}
+		else
+		{
+			game_screen->logic.is_moving_manually = false;
+			game_screen->logic.next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+			game_screen->logic.current_manual_move_duration = 0;
+		}
+		if (pad & PAD_A)
+		{
+			if (!game_screen->logic.is_rotate_right_button_down)
+			{
+				game_screen->logic.is_rotate_right_button_down = true;
+				rotate_piece(&game_screen->logic.visible_state, false);
+			}
+		}
+		else
+		{
+			game_screen->logic.is_rotate_right_button_down = false;
+		}
+		if (pad & PAD_B)
+		{
+			if (!game_screen->logic.is_rotate_left_button_down)
+			{
+				game_screen->logic.is_rotate_left_button_down = true;
+				rotate_piece(&game_screen->logic.visible_state, true);
+			}
+		}
+		else
+		{
+			game_screen->logic.is_rotate_left_button_down = false;
+		}
+		if (game_screen->logic.next_auto_fall_time >= auto_fall_interval)
+		{
+			fall_one_line(&game_screen->logic.visible_state);
+			game_screen->logic.next_auto_fall_time -= auto_fall_interval;
+			continue;
+		}
+		break;
+	}
+}
+
 static void update_logic(const uint8_t pad)
 {
 	const bool was_start_pressed = globals.is_start_pressed;
@@ -1145,117 +1258,8 @@ static void update_logic(const uint8_t pad)
 		check_game_reset(pad);
 		break;
 	case KL_SCREEN_GAME:
-	{
-		kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
-		if (game_screen->logic.visible_state.is_game_over)
-		{
-			check_game_reset(pad);
-			break;
-		}
-		const kl_timespan delta = 1;
-		if (game_screen->logic.is_paused)
-		{
-			if (!was_start_pressed && globals.is_start_pressed)
-			{
-				game_screen->logic.is_paused = false;
-			}
-			return;
-		}
-		if (!was_start_pressed && globals.is_start_pressed)
-		{
-			game_screen->logic.is_paused = true;
-			return;
-		}
-		game_screen->logic.next_auto_fall_time += delta;
-		if (game_screen->logic.is_moving_manually)
-		{
-			game_screen->logic.next_manual_move_time += delta;
-		}
-		for (;;)
-		{
-			const kl_timespan auto_fall_interval = calculate_auto_fall_interval(game_screen->logic.visible_state.level);
-			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
-			{
-				const uint8_t manual_move_interval =
-					game_screen->logic.current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3)
-						? KL_FASTER_MANUAL_MOVE_INTERVAL
-						: KL_INITIAL_MANUAL_MOVE_INTERVAL;
-				if (!game_screen->logic.is_moving_manually)
-				{
-					game_screen->logic.is_moving_manually = true;
-				}
-				if (game_screen->logic.next_manual_move_time >= manual_move_interval)
-				{
-					if (pad & PAD_DOWN)
-					{
-						if (pad & (PAD_LEFT | PAD_RIGHT))
-						{
-							if (try_move(&game_screen->logic.visible_state, 0, 1))
-							{
-								game_screen->logic.push_down_distance++;
-							}
-						}
-						else
-						{
-							if (fall_one_line(&game_screen->logic.visible_state))
-							{
-								game_screen->logic.push_down_distance++;
-								game_screen->logic.next_auto_fall_time = 0;
-							}
-						}
-					}
-					if (pad & PAD_LEFT)
-					{
-						try_move(&game_screen->logic.visible_state, -1, 0);
-					}
-					if (pad & PAD_RIGHT)
-					{
-						try_move(&game_screen->logic.visible_state, 1, 0);
-					}
-					game_screen->logic.next_manual_move_time -= manual_move_interval;
-					game_screen->logic.current_manual_move_duration += manual_move_interval;
-				}
-			}
-			else
-			{
-				game_screen->logic.is_moving_manually = false;
-				game_screen->logic.next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
-				game_screen->logic.current_manual_move_duration = 0;
-			}
-			if (pad & PAD_A)
-			{
-				if (!game_screen->logic.is_rotate_right_button_down)
-				{
-					game_screen->logic.is_rotate_right_button_down = true;
-					rotate_piece(&game_screen->logic.visible_state, false);
-				}
-			}
-			else
-			{
-				game_screen->logic.is_rotate_right_button_down = false;
-			}
-			if (pad & PAD_B)
-			{
-				if (!game_screen->logic.is_rotate_left_button_down)
-				{
-					game_screen->logic.is_rotate_left_button_down = true;
-					rotate_piece(&game_screen->logic.visible_state, true);
-				}
-			}
-			else
-			{
-				game_screen->logic.is_rotate_left_button_down = false;
-			}
-			if (game_screen->logic.next_auto_fall_time >= auto_fall_interval)
-			{
-				fall_one_line(&game_screen->logic.visible_state);
-				game_screen->logic.next_auto_fall_time -= auto_fall_interval;
-				continue;
-			}
-			break;
-		}
+		update_game(pad, was_start_pressed);
 		break;
-	}
 	}
 }
 
