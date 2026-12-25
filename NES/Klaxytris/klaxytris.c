@@ -68,8 +68,6 @@ extern const unsigned char TestMusic3_music_data[];
 #define KL_SETTINGS_SCREEN_POSITION_Y 9
 #define KL_MAX_LEVEL 255
 #define KL_INITIAL_PIECES_PER_LEVEL 15
-#define KL_SCREEN_WIDTH 32
-#define KL_SCREEN_HEIGHT 30
 enum : uint8_t
 {
 	KL_SHAPE_SQUARE,
@@ -86,6 +84,7 @@ enum : uint8_t
 #define KL_SETTING_RNG_COUNT 3
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
+#define KL_MAX_START_LEVEL 16
 
 #ifdef KL_DEBUG
 static volatile uint16_t kl_failure_line;
@@ -200,7 +199,8 @@ typedef enum : uint8_t
 {
 	KL_SETTING_RNG_RANDOM,
 	KL_SETTING_RNG_FAIR,
-	KL_SETTING_RNG_BAD
+	KL_SETTING_RNG_BAD,
+	KL_NUMBER_OF_RNG_SETTINGS
 } kl_setting_rng;
 
 typedef enum : uint8_t
@@ -232,6 +232,10 @@ typedef struct
 	kl_setting_rng last_printed_rng_setting;
 	kl_menu_point current_menu_point;
 	kl_menu_point last_printed_point_highlight;
+	bool was_up_pressed;
+	bool was_down_pressed;
+	bool was_left_pressed;
+	bool was_right_pressed;
 } kl_start_screen_state;
 
 typedef struct
@@ -248,6 +252,7 @@ typedef struct
 	kl_visible_state visible_state;
 	uint16_t pieces_placed_on_current_level;
 	kl_setting_rng current_rng_setting;
+	uint8_t current_start_level_setting;
 } kl_game_logic_state;
 
 typedef struct
@@ -1094,13 +1099,16 @@ static void check_game_reset(const uint8_t pad)
 			globals.has_seeded_rng = true;
 		}
 		kl_setting_rng rng_setting;
+		uint8_t start_level_setting;
 		switch (globals.current_screen)
 		{
 		case KL_SCREEN_START:
 			rng_setting = globals.screen_state.start_screen.current_rng_setting;
+			start_level_setting = globals.screen_state.start_screen.current_start_level_setting;
 			break;
 		case KL_SCREEN_GAME:
 			rng_setting = globals.screen_state.game_screen.logic.current_rng_setting;
+			start_level_setting = globals.screen_state.game_screen.logic.current_start_level_setting;
 			break;
 		}
 		globals.current_screen = KL_SCREEN_GAME;
@@ -1108,10 +1116,11 @@ static void check_game_reset(const uint8_t pad)
 		memset(&game_screen->logic, 0, sizeof(game_screen->logic));
 		// remember the RNG setting
 		game_screen->logic.current_rng_setting = rng_setting;
+		game_screen->logic.current_start_level_setting = start_level_setting;
 		// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 		memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
 		game_screen->logic.visible_state.score = 0;
-		game_screen->logic.visible_state.level = 0;
+		game_screen->logic.visible_state.level = game_screen->logic.current_start_level_setting;
 		game_screen->logic.visible_state.lines_cleared = 0;
 		game_screen->logic.visible_state.is_game_over = false;
 		memset(&game_screen->logic.visible_state.statistics, 0, sizeof(game_screen->logic.visible_state.statistics));
@@ -1126,6 +1135,108 @@ static void check_game_reset(const uint8_t pad)
 		select_next_piece(&game_screen->logic.visible_state);
 		spawn_piece(&game_screen->logic.visible_state);
 	}
+}
+
+static void change_setting(const bool is_increasing)
+{
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	kl_start_screen_state *const start_screen = &globals.screen_state.start_screen;
+	switch (start_screen->current_menu_point)
+	{
+	case KL_MENU_POINT_RNG:
+		if (is_increasing)
+		{
+			start_screen->current_rng_setting++;
+			if (start_screen->current_rng_setting >= KL_NUMBER_OF_RNG_SETTINGS)
+			{
+				start_screen->current_rng_setting = 0;
+			}
+		}
+		else
+		{
+			if (start_screen->current_rng_setting == 0)
+			{
+				start_screen->current_rng_setting = KL_NUMBER_OF_RNG_SETTINGS - 1;
+			}
+			else
+			{
+				start_screen->current_rng_setting--;
+			}
+		}
+		break;
+
+	case KL_MENU_POINT_START_LEVEL:
+		if (is_increasing)
+		{
+			if (start_screen->current_start_level_setting >= KL_MAX_START_LEVEL)
+			{
+				start_screen->current_start_level_setting = 0;
+			}
+			else
+			{
+				start_screen->current_start_level_setting++;
+			}
+		}
+		else
+		{
+			if (start_screen->current_start_level_setting == 0)
+			{
+				start_screen->current_start_level_setting = KL_MAX_START_LEVEL;
+			}
+			else
+			{
+				start_screen->current_start_level_setting--;
+			}
+		}
+		break;
+
+	case KL_NUMBER_OF_MENU_POINTS:
+		KL_UNREACHABLE();
+	}
+}
+
+static void update_start_screen(const uint8_t pad)
+{
+	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
+	kl_start_screen_state *const start_screen = &globals.screen_state.start_screen;
+	const bool is_up_pressed = pad & PAD_UP;
+	const bool is_down_pressed = pad & PAD_DOWN;
+	const bool is_left_pressed = pad & PAD_LEFT;
+	const bool is_right_pressed = pad & PAD_RIGHT;
+
+	if (is_up_pressed && !start_screen->was_up_pressed)
+	{
+		if (start_screen->current_menu_point == 0)
+		{
+			start_screen->current_menu_point = KL_NUMBER_OF_MENU_POINTS - 1;
+		}
+		else
+		{
+			start_screen->current_menu_point--;
+		}
+	}
+	if (is_down_pressed && !start_screen->was_down_pressed)
+	{
+		start_screen->current_menu_point++;
+		if (start_screen->current_menu_point >= KL_NUMBER_OF_MENU_POINTS)
+		{
+			start_screen->current_menu_point = 0;
+		}
+	}
+	if (is_left_pressed && !start_screen->was_left_pressed)
+	{
+		change_setting(false);
+	}
+	if (is_right_pressed && !start_screen->was_right_pressed)
+	{
+		change_setting(true);
+	}
+
+	start_screen->was_up_pressed = is_up_pressed;
+	start_screen->was_down_pressed = is_down_pressed;
+	start_screen->was_left_pressed = is_left_pressed;
+	start_screen->was_right_pressed = is_right_pressed;
+	check_game_reset(pad);
 }
 
 static void update_game(const uint8_t pad, const bool was_start_pressed)
@@ -1257,7 +1368,7 @@ static void update_logic(const uint8_t pad)
 	switch (globals.current_screen)
 	{
 	case KL_SCREEN_START:
-		check_game_reset(pad);
+		update_start_screen(pad);
 		break;
 	case KL_SCREEN_GAME:
 		update_game(pad, was_start_pressed);
@@ -1559,11 +1670,11 @@ static void print_high_score(void)
 static void erase_start_screen(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	for (uint8_t y = 0; y < KL_SCREEN_HEIGHT; ++y)
+	for (uint8_t y = 0; y < KL_SCREEN_HEIGHT_IN_TILES; ++y)
 	{
-		for (uint8_t x = 0; x < KL_SCREEN_WIDTH;)
+		for (uint8_t x = 0; x < KL_SCREEN_WIDTH_IN_TILES;)
 		{
-			uint8_t next_piece = KL_SCREEN_WIDTH - x;
+			uint8_t next_piece = KL_SCREEN_WIDTH_IN_TILES - x;
 			if (next_piece > KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE)
 			{
 				next_piece = KL_MAX_VRAM_UPDATE_PAYLOAD_SIZE;
@@ -1637,6 +1748,8 @@ static void print_menu_point(const kl_menu_point point)
 		case KL_SETTING_RNG_BAD:
 			memcpy(&payload[5], "Bad   ", 6);
 			break;
+		case KL_NUMBER_OF_RNG_SETTINGS:
+			KL_UNREACHABLE();
 		}
 		break;
 	}
