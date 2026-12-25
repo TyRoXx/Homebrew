@@ -369,13 +369,12 @@ static void get_shape_dimensions(const kl_shape *shape, uint8_t *first_non_empty
 			}
 		}
 	}
-	if (min_x < KL_MAX_PIECE_WIDTH)
-	{
-		*width = max_x - min_x + 1;
-		*height = max_y - min_y + 1;
-		*first_non_empty_row = min_y;
-		*first_non_empty_column = min_x;
-	}
+	KL_ASSERT(min_x < KL_MAX_PIECE_WIDTH);
+	KL_ASSERT(min_y < KL_MAX_PIECE_HEIGHT);
+	*width = max_x - min_x + 1;
+	*height = max_y - min_y + 1;
+	*first_non_empty_row = min_y;
+	*first_non_empty_column = min_x;
 }
 
 static void rotate_shape(const kl_shape *src, kl_shape *rotated, const bool rotate_left)
@@ -685,6 +684,7 @@ static uint8_t get_tile_for_block_design(const kl_designed_field_cell design)
 
 static bool has_collision(const kl_field *field, const kl_falling_piece *piece)
 {
+	KL_ASSERT(piece->design != KL_DESIGNED_FIELD_CELL_EMPTY);
 	for (uint8_t y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		for (uint8_t x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
@@ -743,11 +743,13 @@ static kl_shape_type choose_a_least_picked_shape(const kl_statistics *statistics
 			least_picked_shapes[count++] = i;
 		}
 	}
+	KL_ASSERT(count > 0);
 	return least_picked_shapes[get_random_u8(count - 1)];
 }
 
 static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *statistics)
 {
+	KL_ASSERT(bag->next_shape_index <= KL_SHAPE_BAG_SIZE);
 	switch (globals.current_rng_setting)
 	{
 	case KL_SETTING_RNG_RANDOM:
@@ -801,12 +803,17 @@ static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *sta
 			}
 		}
 		break;
+	default:
+		KL_UNREACHABLE();
 	}
+	KL_ASSERT(bag->next_shape_index < KL_SHAPE_BAG_SIZE);
+	KL_ASSERT(bag->next_shapes[bag->next_shape_index] < KL_SHAPE_COUNT);
 	return bag->next_shapes[bag->next_shape_index];
 }
 
 static void pop_next_piece(kl_shape_bag *bag)
 {
+	KL_ASSERT(bag->next_shape_index < KL_SHAPE_BAG_SIZE);
 	bag->next_shape_index++;
 }
 
@@ -814,11 +821,13 @@ static void select_next_piece(kl_visible_state *visible)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	visible->next_piece = peek_next_piece(&globals.screen_state.game_screen.logic.shape_bag, &visible->statistics);
+	KL_ASSERT(visible->next_piece < KL_SHAPE_COUNT);
 	pop_next_piece(&globals.screen_state.game_screen.logic.shape_bag);
 }
 
 static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const kl_shape_type type)
 {
+	KL_ASSERT(type < KL_SHAPE_COUNT);
 	switch (type)
 	{
 	case KL_SHAPE_SQUARE:
@@ -857,12 +866,14 @@ static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const 
 static void spawn_piece(kl_visible_state *visible)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	KL_ASSERT(visible->next_piece < KL_SHAPE_COUNT);
 	uint8_t first_non_empty_row;
 	uint8_t first_non_empty_column;
 	uint8_t width, height;
 	kl_falling_piece new_piece;
 	visible->statistics.pieces_spawned[visible->next_piece]++;
 	create_shape(&new_piece.shape, &new_piece.design, visible->next_piece);
+	KL_ASSERT(new_piece.design != KL_DESIGNED_FIELD_CELL_EMPTY);
 	get_shape_dimensions(&new_piece.shape, &first_non_empty_row, &first_non_empty_column, &width, &height);
 	new_piece.x = (KL_FIELD_WIDTH / 2) - (width / 2) - first_non_empty_column;
 	select_next_piece(visible);
@@ -891,12 +902,15 @@ static void spawn_piece(kl_visible_state *visible)
 
 static void merge_piece_into_field(kl_field *field, const kl_falling_piece *piece)
 {
+	KL_ASSERT(piece->design != KL_DESIGNED_FIELD_CELL_EMPTY);
 	for (uint8_t y = 0; y < KL_MAX_PIECE_HEIGHT; ++y)
 	{
 		for (uint8_t x = 0; x < KL_MAX_PIECE_WIDTH; ++x)
 		{
 			if (piece->shape.rows[y].cells[x])
 			{
+				KL_ASSERT(piece->x + x < KL_FIELD_WIDTH);
+				KL_ASSERT(piece->y + y < KL_FIELD_HEIGHT);
 				write_field_cell(field, piece->x + x, piece->y + y, piece->design);
 			}
 		}
@@ -905,6 +919,7 @@ static void merge_piece_into_field(kl_field *field, const kl_falling_piece *piec
 
 static bool try_move(kl_visible_state *visible, const int8_t dx, const int8_t dy)
 {
+	KL_ASSERT(!visible->is_game_over);
 	visible->falling_piece.x += dx;
 	visible->falling_piece.y += dy;
 	if (has_collision(&visible->field, &visible->falling_piece))
@@ -998,6 +1013,7 @@ static void check_completed_lines(kl_visible_state *visible)
 			}
 		}
 	}
+	KL_ASSERT(completed_lines <= KL_FIELD_HEIGHT);
 	visible->score += KL_SCORE_PER_LINE * completed_lines * completed_lines;
 	visible->lines_cleared += completed_lines;
 }
@@ -1009,6 +1025,7 @@ static uint16_t calculate_push_down_score(const uint8_t push_down_distance)
 
 static bool fall_one_line(kl_visible_state *visible)
 {
+	KL_ASSERT(visible->level <= KL_MAX_LEVEL);
 	if (try_move(visible, 0, 1))
 	{
 		return true;
@@ -1044,6 +1061,7 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 
 static void toggle_settings(void)
 {
+	KL_ASSERT(globals.current_rng_setting < KL_SETTING_RNG_COUNT);
 	globals.current_rng_setting = (globals.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
 }
 
@@ -1362,6 +1380,7 @@ static void print_score(const uint16_t score)
 static void print_level(const uint8_t level)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	KL_ASSERT(level <= KL_MAX_LEVEL);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	if (level == game_screen->rendering.last_level_printed)
 	{
@@ -1451,6 +1470,7 @@ static void print_field_borders(void)
 
 static void print_message(const kl_message message)
 {
+	KL_ASSERT(message >= KL_MESSAGE_NONE && message <= KL_MESSAGE_PAUSED);
 	if (message == globals.last_message_printed)
 	{
 		return;
@@ -1608,6 +1628,7 @@ static bool update_field_including_falling_piece(const kl_visible_state *visible
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
+	KL_ASSERT(visible->falling_piece.design != KL_DESIGNED_FIELD_CELL_EMPTY);
 	if (is_falling_piece_equal(&game_screen->rendering.last_falling_piece_on_screen, &visible->falling_piece))
 	{
 		return false;
@@ -1621,6 +1642,7 @@ static bool update_field_including_falling_piece(const kl_visible_state *visible
 		{
 			if (visible->falling_piece.shape.rows[j].cells[i])
 			{
+				KL_ASSERT(visible->falling_piece.x + i < KL_FIELD_WIDTH);
 				KL_ASSERT(visible->falling_piece.y + j < KL_FIELD_HEIGHT);
 				write_row_cell(&game_screen->rendering.field_including_falling_piece.rows[visible->falling_piece.y + j], visible->falling_piece.x + i, visible->falling_piece.design);
 			}
@@ -1678,6 +1700,7 @@ static void print_field(const kl_visible_state *visible)
 static void print_piece(const uint8_t positionX, const uint8_t positionY, const kl_shape_type shape)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
+	KL_ASSERT(shape < KL_SHAPE_COUNT);
 	kl_game_screen_state *const game_screen = &globals.screen_state.game_screen;
 	uint8_t outputY = 0;
 	create_shape(&game_screen->rendering.piece_printing, &game_screen->rendering.piece_printing_design, shape);
@@ -1736,6 +1759,7 @@ static void print_statistics_legend(void)
 
 static void print_piece_count(const uint8_t piece_type, const uint16_t count)
 {
+	KL_ASSERT(piece_type < KL_SHAPE_COUNT);
 	uint8_t *payload = write_vram_update_header_horizontally(2, KL_STATISTICS_SCREEN_POSITION_X + KL_MAX_PIECE_WIDTH + 1, KL_STATISTICS_SCREEN_POSITION_Y + (piece_type * 3));
 	memset(payload, ' ', 2);
 	const uint16_t count_to_print = count > 99 ? 99 : count;
