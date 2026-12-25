@@ -848,19 +848,19 @@ static void create_shape(kl_shape *shape, kl_designed_field_cell *design, const 
 		break;
 	case KL_SHAPE_L:
 		*shape = l_shape;
-		*design = KL_DESIGNED_FIELD_CELL_0;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case KL_SHAPE_J:
 		*shape = j_shape;
-		*design = KL_DESIGNED_FIELD_CELL_1;
+		*design = KL_DESIGNED_FIELD_CELL_0;
 		break;
 	case KL_SHAPE_S:
 		*shape = s_shape;
-		*design = KL_DESIGNED_FIELD_CELL_2;
+		*design = KL_DESIGNED_FIELD_CELL_1;
 		break;
 	case KL_SHAPE_Z:
 		*shape = z_shape;
-		*design = KL_DESIGNED_FIELD_CELL_0;
+		*design = KL_DESIGNED_FIELD_CELL_2;
 		break;
 	default:
 		KL_UNREACHABLE();
