@@ -1734,7 +1734,6 @@ int main(void)
 	ppu_on_all();
 	memset(&last_statistics_on_screen, 0xff, sizeof(last_statistics_on_screen));
 	clear_last_field_on_screen();
-	set_bg_palette_entry(0, 2, make_bg_palette_entry(1, 1, 1, 1));
 	while (1)
 	{
 		game_state_snapshot_for_printing = game_state;
