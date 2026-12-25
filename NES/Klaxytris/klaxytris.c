@@ -161,7 +161,7 @@ typedef struct
 
 typedef struct
 {
-	kl_screen current_screen;
+	bool is_game_over;
 	kl_falling_piece falling_piece;
 	kl_field field;
 	uint16_t score;
@@ -226,6 +226,10 @@ typedef struct
 	uint8_t push_down_distance;
 	kl_timespan next_manual_move_time;
 	uint8_t current_manual_move_duration;
+	bool is_rotate_left_button_down;
+	bool is_rotate_right_button_down;
+	kl_visible_state game_state;
+	kl_visible_state game_state_snapshot_for_printing;
 } kl_game_screen_state;
 
 typedef union
@@ -241,13 +245,9 @@ typedef struct
 } kl_screen_state;
 
 static kl_screen_state screen_state;
-static kl_visible_state game_state;
-static kl_visible_state game_state_snapshot_for_printing;
 static kl_timespan frame_counter = 0;
 static bool is_start_pressed = false;
 static bool is_select_pressed = false;
-static bool is_rotate_left_button_down = false;
-static bool is_rotate_right_button_down = false;
 static bool has_seeded_rng = false;
 static uint32_t rng_state;
 static uint16_t last_score_printed;
@@ -868,7 +868,8 @@ static void spawn_piece(kl_visible_state *visible)
 	}
 	if (y < 0)
 	{
-		visible->current_screen = KL_SCREEN_GAME_OVER;
+		screen_state.current_screen = KL_SCREEN_GAME_OVER;
+		visible->is_game_over = true;
 		kl_highscore_entry highscore;
 		load_high_score(&highscore);
 		if ((visible->score > highscore.score) || (visible->score == highscore.score && visible->level < highscore.level))
@@ -1043,14 +1044,14 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 	const bool was_select_pressed = is_select_pressed;
 	is_start_pressed = pad & PAD_START;
 	is_select_pressed = pad & PAD_SELECT;
-	if (visible->current_screen == KL_SCREEN_START)
+	if (screen_state.current_screen == KL_SCREEN_START)
 	{
 		if (!was_select_pressed && is_select_pressed)
 		{
 			toggle_settings();
 		}
 	}
-	switch (visible->current_screen)
+	switch (screen_state.current_screen)
 	{
 	case KL_SCREEN_START:
 	case KL_SCREEN_GAME_OVER:
@@ -1061,10 +1062,11 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 				seed_rng_from_frame_counter();
 				has_seeded_rng = true;
 			}
-			visible->current_screen = KL_SCREEN_GAME;
+			screen_state.current_screen = KL_SCREEN_GAME;
 			visible->score = 0;
 			visible->level = 0;
 			visible->lines_cleared = 0;
+			visible->is_game_over = false;
 			memset(&visible->statistics, 0, sizeof(visible->statistics));
 			pieces_placed_on_current_level = 0;
 			last_score_printed = 0xffff;
@@ -1080,24 +1082,25 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 		break;
 	case KL_SCREEN_GAME:
 	{
+		kl_game_screen_state *const game_screen = &screen_state.screen_state.game_screen;
 		const kl_timespan delta = 1;
-		if (screen_state.screen_state.game_screen.is_paused)
+		if (game_screen->is_paused)
 		{
 			if (!was_start_pressed && is_start_pressed)
 			{
-				screen_state.screen_state.game_screen.is_paused = false;
+				game_screen->is_paused = false;
 			}
 			return;
 		}
 		if (!was_start_pressed && is_start_pressed)
 		{
-			screen_state.screen_state.game_screen.is_paused = true;
+			game_screen->is_paused = true;
 			return;
 		}
-		screen_state.screen_state.game_screen.next_auto_fall_time += delta;
-		if (screen_state.screen_state.game_screen.is_moving_manually)
+		game_screen->next_auto_fall_time += delta;
+		if (game_screen->is_moving_manually)
 		{
-			screen_state.screen_state.game_screen.next_manual_move_time += delta;
+			game_screen->next_manual_move_time += delta;
 		}
 		for (;;)
 		{
@@ -1105,14 +1108,14 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 			if (pad & (PAD_DOWN | PAD_LEFT | PAD_RIGHT))
 			{
 				const uint8_t manual_move_interval =
-					screen_state.screen_state.game_screen.current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3)
+					game_screen->current_manual_move_duration >= (KL_INITIAL_MANUAL_MOVE_INTERVAL * 3)
 						? KL_FASTER_MANUAL_MOVE_INTERVAL
 						: KL_INITIAL_MANUAL_MOVE_INTERVAL;
-				if (!screen_state.screen_state.game_screen.is_moving_manually)
+				if (!game_screen->is_moving_manually)
 				{
-					screen_state.screen_state.game_screen.is_moving_manually = true;
+					game_screen->is_moving_manually = true;
 				}
-				if (screen_state.screen_state.game_screen.next_manual_move_time >= manual_move_interval)
+				if (game_screen->next_manual_move_time >= manual_move_interval)
 				{
 					if (pad & PAD_DOWN)
 					{
@@ -1120,15 +1123,15 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 						{
 							if (try_move(visible, 0, 1))
 							{
-								screen_state.screen_state.game_screen.push_down_distance++;
+								game_screen->push_down_distance++;
 							}
 						}
 						else
 						{
 							if (fall_one_line(visible))
 							{
-								screen_state.screen_state.game_screen.push_down_distance++;
-								screen_state.screen_state.game_screen.next_auto_fall_time = 0;
+								game_screen->push_down_distance++;
+								game_screen->next_auto_fall_time = 0;
 							}
 						}
 					}
@@ -1140,44 +1143,44 @@ static void update_logic(kl_visible_state *visible, const uint8_t pad)
 					{
 						try_move(visible, 1, 0);
 					}
-					screen_state.screen_state.game_screen.next_manual_move_time -= manual_move_interval;
-					screen_state.screen_state.game_screen.current_manual_move_duration += manual_move_interval;
+					game_screen->next_manual_move_time -= manual_move_interval;
+					game_screen->current_manual_move_duration += manual_move_interval;
 				}
 			}
 			else
 			{
-				screen_state.screen_state.game_screen.is_moving_manually = false;
-				screen_state.screen_state.game_screen.next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
-				screen_state.screen_state.game_screen.current_manual_move_duration = 0;
+				game_screen->is_moving_manually = false;
+				game_screen->next_manual_move_time = KL_INITIAL_MANUAL_MOVE_INTERVAL;
+				game_screen->current_manual_move_duration = 0;
 			}
 			if (pad & PAD_A)
 			{
-				if (!is_rotate_right_button_down)
+				if (!game_screen->is_rotate_right_button_down)
 				{
-					is_rotate_right_button_down = true;
+					game_screen->is_rotate_right_button_down = true;
 					rotate_piece(visible, false);
 				}
 			}
 			else
 			{
-				is_rotate_right_button_down = false;
+				game_screen->is_rotate_right_button_down = false;
 			}
 			if (pad & PAD_B)
 			{
-				if (!is_rotate_left_button_down)
+				if (!game_screen->is_rotate_left_button_down)
 				{
-					is_rotate_left_button_down = true;
+					game_screen->is_rotate_left_button_down = true;
 					rotate_piece(visible, true);
 				}
 			}
 			else
 			{
-				is_rotate_left_button_down = false;
+				game_screen->is_rotate_left_button_down = false;
 			}
-			if (screen_state.screen_state.game_screen.next_auto_fall_time >= auto_fall_interval)
+			if (game_screen->next_auto_fall_time >= auto_fall_interval)
 			{
 				fall_one_line(visible);
-				screen_state.screen_state.game_screen.next_auto_fall_time -= auto_fall_interval;
+				game_screen->next_auto_fall_time -= auto_fall_interval;
 				continue;
 			}
 			break;
@@ -1191,7 +1194,7 @@ static void handle_input(void)
 {
 	const uint8_t pad = pad_poll(0);
 	const uint8_t pad_new = get_pad_new(0);
-	update_logic(&game_state, pad | pad_new);
+	update_logic(&screen_state.screen_state.game_screen.game_state, pad | pad_new);
 }
 
 static void flush_vram_update_list(void)
@@ -1272,9 +1275,8 @@ static kl_block_color_scheme get_block_color_scheme_on_level(const uint8_t level
 
 static void configure_bg_palette(void)
 {
-	if (last_configured_bg_palette == game_state_snapshot_for_printing.current_screen)
+	if (last_configured_bg_palette == screen_state.current_screen)
 	{
-		const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(game_state_snapshot_for_printing.level);
 		switch (last_configured_bg_palette)
 		{
 		case KL_SCREEN_START:
@@ -1282,6 +1284,7 @@ static void configure_bg_palette(void)
 		case KL_SCREEN_GAME:
 		case KL_SCREEN_GAME_OVER:
 		{
+			const kl_block_color_scheme block_colors = get_block_color_scheme_on_level(screen_state.screen_state.game_screen.game_state_snapshot_for_printing.level);
 			if (last_configured_block_colors.color_2 != block_colors.color_2 ||
 				last_configured_block_colors.color_3 != block_colors.color_3)
 			{
@@ -1295,7 +1298,7 @@ static void configure_bg_palette(void)
 		}
 		return;
 	}
-	last_configured_bg_palette = game_state_snapshot_for_printing.current_screen;
+	last_configured_bg_palette = screen_state.current_screen;
 	for (uint8_t y = 0; y < (KL_SCREEN_HEIGHT_IN_TILES + 3) / 4; ++y)
 	{
 		for (uint8_t x = 0; x < (KL_SCREEN_WIDTH_IN_TILES + 3) / 4; ++x)
@@ -1666,11 +1669,12 @@ static void print_piece(const uint8_t positionX, const uint8_t positionY, const 
 
 static void print_next_piece(void)
 {
-	if (game_state_snapshot_for_printing.next_piece == last_next_piece_on_screen)
+	const kl_visible_state *const visible = &screen_state.screen_state.game_screen.game_state_snapshot_for_printing;
+	if (visible->next_piece == last_next_piece_on_screen)
 	{
 		return;
 	}
-	last_next_piece_on_screen = game_state_snapshot_for_printing.next_piece;
+	last_next_piece_on_screen = visible->next_piece;
 	print_piece(KL_NEXT_PIECE_SCREEN_POSITION_X, KL_NEXT_PIECE_SCREEN_POSITION_Y, last_next_piece_on_screen);
 }
 
@@ -1699,20 +1703,21 @@ static void print_piece_count(const uint8_t piece_type, const uint16_t count)
 static void print_statistics(void)
 {
 	print_statistics_legend();
+	const kl_statistics *const statistics = &screen_state.screen_state.game_screen.game_state_snapshot_for_printing.statistics;
 	for (uint8_t i = 0; i < KL_SHAPE_COUNT; ++i)
 	{
-		if (game_state_snapshot_for_printing.statistics.pieces_spawned[i] == last_statistics_on_screen.pieces_spawned[i])
+		if (statistics->pieces_spawned[i] == last_statistics_on_screen.pieces_spawned[i])
 		{
 			continue;
 		}
-		last_statistics_on_screen.pieces_spawned[i] = game_state_snapshot_for_printing.statistics.pieces_spawned[i];
-		print_piece_count(i, game_state_snapshot_for_printing.statistics.pieces_spawned[i]);
+		last_statistics_on_screen.pieces_spawned[i] = statistics->pieces_spawned[i];
+		print_piece_count(i, statistics->pieces_spawned[i]);
 	}
 }
 
 static void print_game_screen(void)
 {
-	switch (game_state_snapshot_for_printing.current_screen)
+	switch (screen_state.current_screen)
 	{
 	case KL_SCREEN_START:
 		KL_UNREACHABLE();
@@ -1734,10 +1739,10 @@ static void print_game_screen(void)
 	}
 	erase_high_score();
 	erase_settings();
-	print_score(game_state_snapshot_for_printing.score);
-	print_level(game_state_snapshot_for_printing.level);
-	print_lines_cleared(game_state_snapshot_for_printing.lines_cleared);
-	print_field(&game_state_snapshot_for_printing);
+	print_score(screen_state.screen_state.game_screen.game_state_snapshot_for_printing.score);
+	print_level(screen_state.screen_state.game_screen.game_state_snapshot_for_printing.level);
+	print_lines_cleared(screen_state.screen_state.game_screen.game_state_snapshot_for_printing.lines_cleared);
+	print_field(&screen_state.screen_state.game_screen.game_state_snapshot_for_printing);
 	print_field_borders();
 	print_next_piece();
 	print_statistics();
@@ -1759,9 +1764,17 @@ int main(void)
 	clear_last_field_on_screen();
 	while (1)
 	{
-		game_state_snapshot_for_printing = game_state;
+		switch (screen_state.current_screen)
+		{
+		case KL_SCREEN_START:
+			break;
+		case KL_SCREEN_GAME_OVER:
+		case KL_SCREEN_GAME:
+			screen_state.screen_state.game_screen.game_state_snapshot_for_printing = screen_state.screen_state.game_screen.game_state;
+			break;
+		}
 		configure_bg_palette();
-		switch (game_state_snapshot_for_printing.current_screen)
+		switch (screen_state.current_screen)
 		{
 		case KL_SCREEN_START:
 			print_start_screen();
