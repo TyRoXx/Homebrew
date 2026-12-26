@@ -950,7 +950,10 @@ static void merge_piece_into_field(kl_field *field, const kl_falling_piece *piec
 
 static bool try_move(kl_visible_state *visible, const int8_t dx, const int8_t dy)
 {
-	KL_ASSERT(!visible->is_game_over);
+	if (visible->is_game_over)
+	{
+		return false;
+	}
 	visible->falling_piece.x += dx;
 	visible->falling_piece.y += dy;
 	if (has_collision(&visible->field, &visible->falling_piece))
