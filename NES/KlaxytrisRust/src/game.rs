@@ -193,6 +193,12 @@ impl Game {
         self.next_manual_move = MANUAL_INTERVAL;
         self.manual_duration = 0;
         self.moving_manually = false;
+        self.rotate_left_down = false;
+        self.rotate_right_down = false;
+        self.was_up_down = false;
+        self.was_down_down = false;
+        self.was_left_down = false;
+        self.was_right_down = false;
         self.first_paint = true;
         self.bag_index = BAG_SIZE;
         self.next_piece = self.peek_next_piece();
@@ -713,6 +719,26 @@ mod tests {
         game.update(PAD_START, 4);
         assert_eq!(game.level, 1);
         assert_eq!(game.spawned.iter().sum::<u16>(), 1);
+    }
+
+    #[test]
+    fn start_clears_stale_movement_and_menu_edge_state() {
+        let mut game = Game::new(HighScore::default());
+        game.moving_manually = true;
+        game.rotate_left_down = true;
+        game.rotate_right_down = true;
+        game.was_up_down = true;
+        game.was_down_down = true;
+        game.was_left_down = true;
+        game.was_right_down = true;
+        game.start(0);
+        assert!(!game.moving_manually);
+        assert!(!game.rotate_left_down);
+        assert!(!game.rotate_right_down);
+        assert!(!game.was_up_down);
+        assert!(!game.was_down_down);
+        assert!(!game.was_left_down);
+        assert!(!game.was_right_down);
     }
 
     #[test]
