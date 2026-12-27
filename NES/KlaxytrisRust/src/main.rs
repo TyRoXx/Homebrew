@@ -116,7 +116,10 @@ static mut LAST_SCREEN: [u8; SCREEN_SIZE] = [0; SCREEN_SIZE];
 static mut GAME: MaybeUninit<Game> = MaybeUninit::uninit();
 
 fn wait_vblank() {
-    unsafe { while read_volatile(PPUSTATUS) & 0x80 == 0 {} }
+    unsafe {
+        while read_volatile(PPUSTATUS) & 0x80 != 0 {}
+        while read_volatile(PPUSTATUS) & 0x80 == 0 {}
+    }
 }
 
 fn set_ppu_addr(addr: u16) {
@@ -167,6 +170,16 @@ fn clear_nametable() {
         }
         for _ in 0..64 {
             write_volatile(PPUDATA, 0);
+        }
+    }
+}
+
+fn paint_screen() {
+    set_ppu_addr(0x2000);
+    unsafe {
+        for tile in 0..SCREEN_SIZE {
+            write_volatile(PPUDATA, SCREEN[tile]);
+            LAST_SCREEN[tile] = SCREEN[tile];
         }
     }
 }
@@ -477,6 +490,8 @@ pub extern "C" fn main() -> i32 {
 
     let game_ptr = addr_of_mut!(GAME).cast::<Game>();
     unsafe { game_ptr.write(Game::new(load_high_score())) };
+    render(unsafe { &*game_ptr });
+    paint_screen();
     unsafe {
         read_volatile(PPUSTATUS);
         write_volatile(PPUSCROLL, 0);
