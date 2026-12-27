@@ -1,0 +1,4 @@
+/target
+/Cargo.lock
+/klaxytris_rust.nes
+/klaxytris_rust.nes.elf
