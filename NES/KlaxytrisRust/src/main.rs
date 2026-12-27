@@ -139,7 +139,16 @@ fn write_palette() {
     }
 }
 
-fn setup_attributes() {
+fn setup_start_attributes() {
+    for y in 0..8usize {
+        for x in 0..8usize {
+            set_ppu_addr(0x23c0 + (y * 8 + x) as u16);
+            unsafe { write_volatile(PPUDATA, 0) };
+        }
+    }
+}
+
+fn setup_game_attributes() {
     for y in 0..8usize {
         for x in 0..8usize {
             let text_palette = |tile_x: usize, tile_y: usize| {
@@ -482,7 +491,7 @@ pub extern "C" fn main() -> i32 {
     wait_vblank();
     write_palette();
     clear_nametable();
-    setup_attributes();
+    setup_start_attributes();
     unsafe {
         write_bytes(addr_of_mut!(SCREEN).cast::<u8>(), b' ', SCREEN_SIZE);
         write_bytes(addr_of_mut!(LAST_SCREEN).cast::<u8>(), 0xff, SCREEN_SIZE);
@@ -501,10 +510,13 @@ pub extern "C" fn main() -> i32 {
 
     let mut frame = 0u16;
     let mut previous_level = u8::MAX;
+    let mut was_in_game = false;
     loop {
         let game = unsafe { &mut *game_ptr };
         let pad = read_controller();
         game.update(pad, frame);
+        let is_in_game = game.spawned.iter().any(|count| *count != 0);
+        let started_game = is_in_game && !was_in_game;
         let saved_high_score = load_high_score();
         if game.high_score.score != saved_high_score.score
             || game.high_score.level != saved_high_score.level
@@ -513,10 +525,22 @@ pub extern "C" fn main() -> i32 {
         }
         render(&game);
         wait_vblank();
+        if started_game {
+            setup_game_attributes();
+            unsafe { write_bytes(addr_of_mut!(LAST_SCREEN).cast::<u8>(), 0xff, SCREEN_SIZE) };
+            loop {
+                wait_vblank();
+                if flush_screen() {
+                    break;
+                }
+            }
+            game.finish_first_paint();
+        }
         if game.spawned.iter().any(|count| *count != 0) && game.level != previous_level {
             apply_level_palette(game.level);
             previous_level = game.level;
         }
+        was_in_game = is_in_game;
         if flush_screen() {
             game.finish_first_paint();
         }
