@@ -1,0 +1,18 @@
+FROM docker.io/library/ubuntu:24.04
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl git xz-utils build-essential file \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /project
+COPY setup.sh ./
+RUN ./setup.sh /opt/nes-rust
+
+COPY Cargo.toml Alpha.chr ./
+COPY .cargo .cargo
+COPY src src
+RUN . /opt/nes-rust/env.sh \
+ && cargo build --release \
+ && file target/mos-unknown-none/release/klaxytris_rust | tee /tmp/rom.txt \
+ && grep -q "NES ROM image" /tmp/rom.txt \
+ && tail -c 8192 target/mos-unknown-none/release/klaxytris_rust | cmp - Alpha.chr

@@ -1,0 +1,20 @@
+[build]
+target = "mos-unknown-none"
+
+[unstable]
+build-std = ["core"]
+
+[target.mos-unknown-none]
+linker = "mos-nes-nrom-clang"
+rustflags = [
+    "-C",
+    "link-arg=-Wl,--defsym=__prg_rom_size=32",
+    "-C",
+    "link-arg=-Wl,--defsym=__prg_nvram_size=8",
+    "-C",
+    "link-arg=-Wl,--defsym=__chr_rom_size=8",
+    "-C",
+    "link-arg=-Wl,--defsym=__battery=1",
+    "-C",
+    "link-arg=-Wl,--defsym=__mirroring=1",
+]
