@@ -1,0 +1,8 @@
+[build]
+target = "mos-unknown-none"
+
+[unstable]
+build-std = ["core"]
+
+[target.mos-unknown-none]
+linker = "mos-nes-nrom-clang"
