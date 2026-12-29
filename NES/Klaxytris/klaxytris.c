@@ -1226,7 +1226,7 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 		break;
 	case KL_SPEED_SETTING_FAST:
 		base_interval = 18;
-		min_interval = 6;
+		min_interval = 1;
 		break;
 	case KL_SPEED_SETTING_CONSTANT:
 		base_interval = 22;
@@ -1349,13 +1349,10 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_SPEED:
 		if (is_increasing)
 		{
+			start_screen->settings.speed++;
 			if (start_screen->settings.speed >= KL_NUMBER_OF_SPEED_SETTINGS)
 			{
 				start_screen->settings.speed = 0;
-			}
-			else
-			{
-				start_screen->settings.speed++;
 			}
 		}
 		else
