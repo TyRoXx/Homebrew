@@ -227,7 +227,7 @@ typedef enum : uint8_t
 
 typedef struct
 {
-	kl_setting_rng current_rng_setting;
+	kl_setting_rng rng;
 	uint8_t current_start_level_setting;
 	kl_timespan speed;
 } kl_settings;
@@ -781,7 +781,7 @@ static kl_shape_type peek_next_piece(kl_shape_bag *bag, const kl_statistics *sta
 {
 	KL_ASSERT(bag->next_shape_index <= KL_SHAPE_BAG_SIZE);
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	switch (globals.screen_state.game_screen.logic.settings.current_rng_setting)
+	switch (globals.screen_state.game_screen.logic.settings.rng)
 	{
 	case KL_SETTING_RNG_RANDOM:
 		if (bag->next_shape_index >= 1)
@@ -1099,8 +1099,8 @@ static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 static void toggle_settings(void)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_START);
-	KL_ASSERT(globals.screen_state.start_screen.settings.current_rng_setting < KL_SETTING_RNG_COUNT);
-	globals.screen_state.start_screen.settings.current_rng_setting = (globals.screen_state.start_screen.settings.current_rng_setting + 1) % KL_SETTING_RNG_COUNT;
+	KL_ASSERT(globals.screen_state.start_screen.settings.rng < KL_SETTING_RNG_COUNT);
+	globals.screen_state.start_screen.settings.rng = (globals.screen_state.start_screen.settings.rng + 1) % KL_SETTING_RNG_COUNT;
 }
 
 static void check_game_reset(const uint8_t pad)
@@ -1157,21 +1157,21 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_RNG:
 		if (is_increasing)
 		{
-			start_screen->settings.current_rng_setting++;
-			if (start_screen->settings.current_rng_setting >= KL_NUMBER_OF_RNG_SETTINGS)
+			start_screen->settings.rng++;
+			if (start_screen->settings.rng >= KL_NUMBER_OF_RNG_SETTINGS)
 			{
-				start_screen->settings.current_rng_setting = 0;
+				start_screen->settings.rng = 0;
 			}
 		}
 		else
 		{
-			if (start_screen->settings.current_rng_setting == 0)
+			if (start_screen->settings.rng == 0)
 			{
-				start_screen->settings.current_rng_setting = KL_NUMBER_OF_RNG_SETTINGS - 1;
+				start_screen->settings.rng = KL_NUMBER_OF_RNG_SETTINGS - 1;
 			}
 			else
 			{
-				start_screen->settings.current_rng_setting--;
+				start_screen->settings.rng--;
 			}
 		}
 		break;
@@ -1743,12 +1743,12 @@ static void print_menu_point(const kl_menu_point point)
 	switch (point)
 	{
 	case KL_MENU_POINT_RNG:
-		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_settings.current_rng_setting == start_screen_state->settings.current_rng_setting))
+		if (start_screen_state->has_printed_rng_setting && (start_screen_state->last_printed_settings.rng == start_screen_state->settings.rng))
 		{
 			return;
 		}
 		start_screen_state->has_printed_rng_setting = true;
-		start_screen_state->last_printed_settings.current_rng_setting = start_screen_state->settings.current_rng_setting;
+		start_screen_state->last_printed_settings.rng = start_screen_state->settings.rng;
 		break;
 
 	case KL_MENU_POINT_START_LEVEL:
@@ -1782,7 +1782,7 @@ static void print_menu_point(const kl_menu_point point)
 		payload[2] = 'G';
 		payload[3] = ':';
 		payload[4] = ' ';
-		switch (start_screen_state->last_printed_settings.current_rng_setting)
+		switch (start_screen_state->last_printed_settings.rng)
 		{
 		case KL_SETTING_RNG_RANDOM:
 			memcpy(&payload[5], "Random", 6);
@@ -2088,7 +2088,7 @@ int main(void)
 	globals.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
 	globals.screen_state.start_screen.last_printed_point_highlight = KL_NUMBER_OF_MENU_POINTS;
 	globals.screen_state.start_screen.last_printed_settings.current_start_level_setting = 0xff;
-	globals.screen_state.start_screen.last_printed_settings.current_rng_setting = KL_SETTING_RNG_COUNT;
+	globals.screen_state.start_screen.last_printed_settings.rng = KL_SETTING_RNG_COUNT;
 	globals.screen_state.start_screen.last_printed_settings.speed = 0xff;
 	while (1)
 	{
