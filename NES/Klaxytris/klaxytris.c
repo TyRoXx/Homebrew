@@ -228,7 +228,7 @@ typedef enum : uint8_t
 typedef struct
 {
 	kl_setting_rng rng;
-	uint8_t current_start_level_setting;
+	uint8_t start_level;
 	kl_timespan speed;
 } kl_settings;
 
@@ -1130,7 +1130,7 @@ static void check_game_reset(const uint8_t pad)
 		// We keep the state of the field on screen so that the rendering can continue to display it correctly even after resetting the logic.
 		memset(&game_screen->rendering.last_statistics_on_screen, 0xff, sizeof(game_screen->rendering.last_statistics_on_screen));
 		game_screen->logic.visible_state.score = 0;
-		game_screen->logic.visible_state.level = game_screen->logic.settings.current_start_level_setting;
+		game_screen->logic.visible_state.level = game_screen->logic.settings.start_level;
 		game_screen->logic.visible_state.lines_cleared = 0;
 		game_screen->logic.visible_state.is_game_over = false;
 		memset(&game_screen->logic.visible_state.statistics, 0, sizeof(game_screen->logic.visible_state.statistics));
@@ -1179,24 +1179,24 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_START_LEVEL:
 		if (is_increasing)
 		{
-			if (start_screen->settings.current_start_level_setting >= KL_MAX_START_LEVEL)
+			if (start_screen->settings.start_level >= KL_MAX_START_LEVEL)
 			{
-				start_screen->settings.current_start_level_setting = 0;
+				start_screen->settings.start_level = 0;
 			}
 			else
 			{
-				start_screen->settings.current_start_level_setting++;
+				start_screen->settings.start_level++;
 			}
 		}
 		else
 		{
-			if (start_screen->settings.current_start_level_setting == 0)
+			if (start_screen->settings.start_level == 0)
 			{
-				start_screen->settings.current_start_level_setting = KL_MAX_START_LEVEL;
+				start_screen->settings.start_level = KL_MAX_START_LEVEL;
 			}
 			else
 			{
-				start_screen->settings.current_start_level_setting--;
+				start_screen->settings.start_level--;
 			}
 		}
 		break;
@@ -1752,11 +1752,11 @@ static void print_menu_point(const kl_menu_point point)
 		break;
 
 	case KL_MENU_POINT_START_LEVEL:
-		if (start_screen_state->last_printed_settings.current_start_level_setting == start_screen_state->settings.current_start_level_setting)
+		if (start_screen_state->last_printed_settings.start_level == start_screen_state->settings.start_level)
 		{
 			return;
 		}
-		start_screen_state->last_printed_settings.current_start_level_setting = start_screen_state->settings.current_start_level_setting;
+		start_screen_state->last_printed_settings.start_level = start_screen_state->settings.start_level;
 		break;
 
 	case KL_MENU_POINT_SPEED:
@@ -1809,7 +1809,7 @@ static void print_menu_point(const kl_menu_point point)
 		payload[4] = 'l';
 		payload[5] = ':';
 		memset(&payload[6], ' ', 4);
-		format_u16((char *)&payload[7], start_screen_state->settings.current_start_level_setting);
+		format_u16((char *)&payload[7], start_screen_state->settings.start_level);
 		break;
 	}
 
@@ -2087,7 +2087,7 @@ int main(void)
 	clear_last_field_on_screen();
 	globals.screen_state.game_screen.rendering.last_next_piece_on_screen = KL_SHAPE_COUNT;
 	globals.screen_state.start_screen.last_printed_point_highlight = KL_NUMBER_OF_MENU_POINTS;
-	globals.screen_state.start_screen.last_printed_settings.current_start_level_setting = 0xff;
+	globals.screen_state.start_screen.last_printed_settings.start_level = 0xff;
 	globals.screen_state.start_screen.last_printed_settings.rng = KL_SETTING_RNG_COUNT;
 	globals.screen_state.start_screen.last_printed_settings.speed = 0xff;
 	while (1)
