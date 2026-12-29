@@ -85,8 +85,6 @@ enum : uint8_t
 #define KL_SCREEN_WIDTH_IN_TILES 32
 #define KL_SCREEN_HEIGHT_IN_TILES 30
 #define KL_MAX_START_LEVEL 29
-#define KL_MIN_SPEED_SETTING 0
-#define KL_MAX_SPEED_SETTING 5
 
 #ifdef KL_DEBUG
 static volatile uint16_t kl_failure_line;
@@ -225,11 +223,19 @@ typedef enum : uint8_t
 	KL_NUMBER_OF_MENU_POINTS
 } kl_menu_point;
 
+typedef enum : uint8_t
+{
+	KL_SPEED_SETTING_NORMAL,
+	KL_SPEED_SETTING_FAST,
+	KL_SPEED_SETTING_CONSTANT,
+	KL_NUMBER_OF_SPEED_SETTINGS
+} kl_speed_setting;
+
 typedef struct
 {
 	kl_setting_rng rng;
 	uint8_t start_level;
-	kl_timespan speed;
+	kl_speed_setting speed;
 } kl_settings;
 
 typedef struct
@@ -1086,10 +1092,26 @@ static bool fall_one_line(kl_visible_state *visible)
 static kl_timespan calculate_auto_fall_interval(const uint8_t level)
 {
 	KL_ASSERT(globals.current_screen == KL_SCREEN_GAME);
-	KL_ASSERT(globals.screen_state.game_screen.logic.settings.speed >= KL_MIN_SPEED_SETTING);
-	KL_ASSERT(globals.screen_state.game_screen.logic.settings.speed <= KL_MAX_SPEED_SETTING);
-	const kl_timespan base_interval = 22;
-	const kl_timespan min_interval = KL_MAX_SPEED_SETTING + 1 - globals.screen_state.game_screen.logic.settings.speed;
+	KL_ASSERT(globals.screen_state.game_screen.logic.settings.speed < KL_NUMBER_OF_SPEED_SETTINGS);
+	kl_timespan base_interval;
+	kl_timespan min_interval;
+	switch (globals.screen_state.game_screen.logic.settings.speed)
+	{
+	case KL_SPEED_SETTING_NORMAL:
+		base_interval = 22;
+		min_interval = 8;
+		break;
+	case KL_SPEED_SETTING_FAST:
+		base_interval = 18;
+		min_interval = 6;
+		break;
+	case KL_SPEED_SETTING_CONSTANT:
+		base_interval = 22;
+		min_interval = base_interval;
+		break;
+	default:
+		KL_UNREACHABLE();
+	}
 	const kl_timespan speedup = level;
 	const kl_timespan max_speedup = base_interval - min_interval;
 	const kl_timespan interval = base_interval - (speedup > max_speedup ? max_speedup : speedup);
@@ -1204,9 +1226,9 @@ static void change_setting(const bool is_increasing)
 	case KL_MENU_POINT_SPEED:
 		if (is_increasing)
 		{
-			if (start_screen->settings.speed >= KL_MAX_SPEED_SETTING)
+			if (start_screen->settings.speed >= KL_NUMBER_OF_SPEED_SETTINGS)
 			{
-				start_screen->settings.speed = KL_MIN_SPEED_SETTING;
+				start_screen->settings.speed = 0;
 			}
 			else
 			{
@@ -1215,9 +1237,9 @@ static void change_setting(const bool is_increasing)
 		}
 		else
 		{
-			if (start_screen->settings.speed == KL_MIN_SPEED_SETTING)
+			if (start_screen->settings.speed == 0)
 			{
-				start_screen->settings.speed = KL_MAX_SPEED_SETTING;
+				start_screen->settings.speed = KL_NUMBER_OF_SPEED_SETTINGS - 1;
 			}
 			else
 			{
@@ -1815,15 +1837,28 @@ static void print_menu_point(const kl_menu_point point)
 
 	case KL_MENU_POINT_SPEED:
 	{
-		uint8_t *payload = write_vram_update_header_horizontally(10, label_x, y);
+		uint8_t *payload = write_vram_update_header_horizontally(13, label_x, y);
 		payload[0] = 'S';
 		payload[1] = 'p';
 		payload[2] = 'e';
 		payload[3] = 'e';
 		payload[4] = 'd';
 		payload[5] = ':';
-		memset(&payload[6], ' ', 4);
-		format_u16((char *)&payload[7], start_screen_state->settings.speed);
+		payload[6] = ' ';
+		switch (start_screen_state->last_printed_settings.speed)
+		{
+		case KL_SPEED_SETTING_NORMAL:
+			memcpy(&payload[7], "Normal", 6);
+			break;
+		case KL_SPEED_SETTING_FAST:
+			memcpy(&payload[7], "Fast  ", 6);
+			break;
+		case KL_SPEED_SETTING_CONSTANT:
+			memcpy(&payload[7], "Const ", 6);
+			break;
+		default:
+			KL_UNREACHABLE();
+		}
 		break;
 	}
 
