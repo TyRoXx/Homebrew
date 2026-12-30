@@ -1,6 +1,7 @@
 # Rust NES Snake game
 
 A `no_std` Rust ROM (NROM, 32 KB PRG + 8 KB CHR) that prints text with the PPU.
+It displays a five-digit frame counter, which wraps from 99999 to 00000.
 It uses the [rust-mos](https://github.com/mrk-its/rust-mos) fork of Rust
 (target `mos-unknown-none`) and the [llvm-mos SDK](https://github.com/llvm-mos/llvm-mos-sdk),
 whose `mos-nes-nrom-clang` provides the NES startup code, memory map and iNES header.
@@ -38,5 +39,5 @@ it runs `setup.sh`, builds the ROM and checks the iNES header and embedded CHR.
 
 2 KB RAM, no heap, a tiny hardware stack, and an experimental compiler: use `u8`
 math and static buffers. `Alpha.chr` has tiles in ASCII order.
-The ROM was verified to be a valid iNES image with the CHR data embedded;
-it has not been run in an emulator.
+The ROM was verified to be a valid iNES image with the CHR data embedded.
+The frame counter was also verified in the FCEUX emulator.

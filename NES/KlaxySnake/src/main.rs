@@ -27,9 +27,6 @@ const NAMETABLE_TILE_COUNT: u16 = 960;
 const NAMETABLE_ATTRIBUTE_COUNT: u8 = 64;
 const BLANK_TILE_INDEX: u8 = b' ';
 const PALETTE_ATTRIBUTE_CLEAR: u8 = 0;
-const MESSAGE_ROW: u16 = 14;
-const MESSAGE_COLUMN: u16 = 8;
-
 const CHR_ROM_SIZE: usize = 8192;
 
 // The tiles in Alpha.chr are laid out in ASCII order.
@@ -48,7 +45,12 @@ const PALETTE: [u8; PALETTE_LENGTH] = [
     PALETTE_DARK_BLUE,
     PALETTE_WHITE,
 ];
-const MESSAGE: &[u8] = b"HELLO FROM RUST!";
+const FRAME_COUNT_ROW: u16 = 14;
+const FRAME_COUNT_COLUMN: u16 = 8;
+const FRAME_COUNT_LABEL: &[u8] = b"FRAME ";
+const FRAME_COUNT_DIGITS: usize = 5;
+const ASCII_ZERO: u8 = b'0';
+const ASCII_NINE: u8 = b'9';
 
 fn wait_vblank() {
     // I/O: poll PPU_STATUS until the vertical blank flag is set.
@@ -93,21 +95,41 @@ fn clear_nametable() {
     }
 }
 
-fn write_message() {
-    // I/O: write the message at the configured nametable row and column.
-    set_ppu_addr(NAMETABLE_A_ADDRESS + MESSAGE_ROW * NAMETABLE_WIDTH + MESSAGE_COLUMN);
-    for &c in MESSAGE.iter() {
+fn write_frame_count_label() {
+    set_ppu_addr(NAMETABLE_A_ADDRESS + FRAME_COUNT_ROW * NAMETABLE_WIDTH + FRAME_COUNT_COLUMN);
+    for &c in FRAME_COUNT_LABEL.iter() {
         unsafe { write_volatile(PPU_DATA, c) };
     }
 }
 
-fn enable_rendering() {
+fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
+    set_ppu_addr(
+        NAMETABLE_A_ADDRESS
+            + FRAME_COUNT_ROW * NAMETABLE_WIDTH
+            + FRAME_COUNT_COLUMN
+            + FRAME_COUNT_LABEL.len() as u16,
+    );
+    for &digit in digits.iter() {
+        unsafe { write_volatile(PPU_DATA, digit) };
+    }
+}
+
+fn reset_scroll() {
     unsafe {
-        // I/O: reset the scroll latch, set the origin, and enable the background.
+        // PPU address writes also change the scroll state.
         read_volatile(PPU_STATUS);
         write_volatile(PPU_SCROLL, PPU_SCROLL_RESET);
         write_volatile(PPU_SCROLL, PPU_SCROLL_RESET);
-        write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND);
+    }
+}
+
+fn increment_frame_count(digits: &mut [u8; FRAME_COUNT_DIGITS]) {
+    for digit in digits.iter_mut().rev() {
+        if *digit != ASCII_NINE {
+            *digit += 1;
+            break;
+        }
+        *digit = ASCII_ZERO;
     }
 }
 
@@ -117,10 +139,18 @@ pub extern "C" fn main() -> i32 {
     wait_vblank();
     write_palette();
     clear_nametable();
-    write_message();
-    enable_rendering();
+    write_frame_count_label();
+    let mut frame_count = [ASCII_ZERO; FRAME_COUNT_DIGITS];
+    write_frame_count(&frame_count);
+    reset_scroll();
+    unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
 
-    loop {}
+    loop {
+        increment_frame_count(&mut frame_count);
+        wait_vblank();
+        write_frame_count(&frame_count);
+        reset_scroll();
+    }
 }
 
 #[panic_handler]
