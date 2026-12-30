@@ -45,8 +45,8 @@ const PALETTE: [u8; PALETTE_LENGTH] = [
     PALETTE_DARK_BLUE,
     PALETTE_WHITE,
 ];
-const FRAME_COUNT_ROW: u16 = 14;
-const FRAME_COUNT_COLUMN: u16 = 8;
+const FRAME_COUNT_ROW: u8 = 14;
+const FRAME_COUNT_COLUMN: u8 = 8;
 const FRAME_COUNT_LABEL: &[u8] = b"FRAME ";
 const FRAME_COUNT_DIGITS: usize = 5;
 const ASCII_ZERO: u8 = b'0';
@@ -95,23 +95,41 @@ fn clear_nametable() {
     }
 }
 
-fn write_frame_count_label() {
-    set_ppu_addr(NAMETABLE_A_ADDRESS + FRAME_COUNT_ROW * NAMETABLE_WIDTH + FRAME_COUNT_COLUMN);
-    for &c in FRAME_COUNT_LABEL.iter() {
-        unsafe { write_volatile(PPU_DATA, c) };
+struct TileIndex(u8);
+
+struct TileCoordinates {
+    row: u8,
+    column: u8,
+}
+
+impl TileCoordinates {
+    fn new(row: u8, column: u8) -> Self {
+        Self { row, column }
     }
 }
 
-fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
-    set_ppu_addr(
-        NAMETABLE_A_ADDRESS
-            + FRAME_COUNT_ROW * NAMETABLE_WIDTH
-            + FRAME_COUNT_COLUMN
-            + FRAME_COUNT_LABEL.len() as u16,
-    );
-    for &digit in digits.iter() {
-        unsafe { write_volatile(PPU_DATA, digit) };
+fn write_tiles<I: Iterator<Item = TileIndex>>(coords: TileCoordinates, tiles: I) {
+    set_ppu_addr(NAMETABLE_A_ADDRESS + coords.row as u16 * NAMETABLE_WIDTH + coords.column as u16);
+    for tile in tiles {
+        unsafe { write_volatile(PPU_DATA, tile.0) };
     }
+}
+
+fn write_frame_count_label() {
+    write_tiles(
+        TileCoordinates::new(FRAME_COUNT_ROW, FRAME_COUNT_COLUMN),
+        FRAME_COUNT_LABEL.iter().copied().map(TileIndex),
+    );
+}
+
+fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
+    write_tiles(
+        TileCoordinates::new(
+            FRAME_COUNT_ROW,
+            FRAME_COUNT_COLUMN + FRAME_COUNT_LABEL.len() as u8,
+        ),
+        digits.iter().copied().map(TileIndex),
+    );
 }
 
 fn reset_scroll() {
