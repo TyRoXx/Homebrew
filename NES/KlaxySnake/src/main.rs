@@ -261,6 +261,7 @@ struct Snake {
     direction: Direction,
     until_next_step: Time,
     is_growing: bool,
+    is_dead: bool,
 }
 
 impl Snake {
@@ -271,6 +272,7 @@ impl Snake {
             direction,
             until_next_step: Self::step_interval(),
             is_growing: false,
+            is_dead: false,
         }
     }
 
@@ -287,6 +289,9 @@ impl Snake {
     }
 
     fn tick(&mut self, world_size: &WorldCoordinates) {
+        if self.is_dead {
+            return;
+        }
         if self.until_next_step.is_zero() {
             self.until_next_step = Self::step_interval();
             self.tail.push(self.head);
@@ -324,6 +329,9 @@ impl Snake {
                         self.head.column += 1
                     }
                 }
+            }
+            if self.tail.iter().any(|c| c == self.head) {
+                self.is_dead = true;
             }
         }
         self.until_next_step.decrement();
@@ -503,11 +511,6 @@ fn render_world(
     changes: &mut ScreenChanges,
 ) {
     let blank = TileIndex(BLANK_TILE_INDEX);
-    screen_buffer.write(
-        world_to_screen_buffer_coordinates(world.snake.head()),
-        if clear { blank } else { TileIndex::head() },
-        changes,
-    );
     for coord in world.snake.tail().iter() {
         screen_buffer.write(
             world_to_screen_buffer_coordinates(coord),
@@ -515,6 +518,11 @@ fn render_world(
             changes,
         );
     }
+    screen_buffer.write(
+        world_to_screen_buffer_coordinates(world.snake.head()),
+        if clear { blank } else { TileIndex::head() },
+        changes,
+    );
     screen_buffer.write(
         world_to_screen_buffer_coordinates(world.food),
         if clear { blank } else { TileIndex::food() },
