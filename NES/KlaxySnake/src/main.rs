@@ -189,13 +189,13 @@ enum Direction {
     Right,
 }
 
-struct World {
+struct Snake {
     head: TileCoordinates,
     direction: Direction,
     until_next_step: Time,
 }
 
-impl World {
+impl Snake {
     fn new(head: TileCoordinates, direction: Direction) -> Self {
         Self {
             head,
@@ -226,6 +226,24 @@ impl World {
     }
 }
 
+struct World {
+    snake: Snake,
+}
+
+impl World {
+    fn new(snake: Snake) -> Self {
+        Self { snake }
+    }
+
+    fn tick(&mut self) {
+        self.snake.tick();
+    }
+}
+
+fn render_world(world: &World) {
+    write_snake(world.snake.head());
+}
+
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     disable_rendering();
@@ -238,13 +256,16 @@ pub extern "C" fn main() -> i32 {
     reset_scroll();
     unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
 
-    let mut world = World::new(TileCoordinates { row: 3, column: 2 }, Direction::Right);
+    let mut world = World::new(Snake::new(
+        TileCoordinates { row: 3, column: 2 },
+        Direction::Right,
+    ));
 
     loop {
         increment_frame_count(&mut frame_count);
         world.tick();
         wait_vblank();
-        write_snake(world.head());
+        render_world(&world);
         write_frame_count(&frame_count);
         reset_scroll();
     }
