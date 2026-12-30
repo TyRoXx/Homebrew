@@ -119,12 +119,16 @@ impl TileIndex {
         Self(b'S')
     }
 
+    fn tail() -> Self {
+        Self(b'T')
+    }
+
     fn food() -> Self {
         Self(b'F')
     }
 }
 
-#[derive(Copy, Clone, PartialEq)]
+#[derive(Copy, Clone, PartialEq, Default)]
 struct TileCoordinates {
     row: u8,
     column: u8,
@@ -160,8 +164,14 @@ fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
     );
 }
 
-fn write_snake(head: TileCoordinates) {
+fn write_snake_head(head: TileCoordinates) {
     write_tiles(head, core::iter::once(TileIndex::head()));
+}
+
+fn write_snake_tail<I: Iterator<Item = TileCoordinates>>(tail: I) {
+    for coord in tail {
+        write_tiles(coord, core::iter::once(TileIndex::tail()));
+    }
 }
 
 fn write_food(coords: TileCoordinates) {
@@ -206,6 +216,54 @@ impl Time {
     }
 }
 
+struct RingBuffer<T> {
+    buffer: [T; 8],
+    head: usize,
+    tail: usize,
+}
+
+impl<T: Copy + Default> RingBuffer<T> {
+    fn new() -> Self {
+        Self {
+            buffer: [T::default(); 8],
+            head: 0,
+            tail: 0,
+        }
+    }
+
+    fn push(&mut self, value: T) {
+        self.buffer[self.head] = value;
+        self.head = (self.head + 1) % 8;
+        if self.head == self.tail {
+            self.tail = (self.tail + 1) % 8;
+        }
+    }
+
+    fn pop(&mut self) -> Option<T> {
+        if self.head == self.tail {
+            None
+        } else {
+            let value = self.buffer[self.tail];
+            self.tail = (self.tail + 1) % 8;
+            Some(value)
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = T> + '_ {
+        let mut index = self.tail;
+        let count = if self.head >= self.tail {
+            self.head - self.tail
+        } else {
+            8 - self.tail + self.head
+        };
+        (0..count).map(move |i| {
+            let value = self.buffer[index];
+            index = (index + 1) % 8;
+            value
+        })
+    }
+}
+
 enum Direction {
     Up,
     Left,
@@ -215,16 +273,20 @@ enum Direction {
 
 struct Snake {
     head: TileCoordinates,
+    tail: RingBuffer<TileCoordinates>,
     direction: Direction,
     until_next_step: Time,
+    is_growing: bool,
 }
 
 impl Snake {
     fn new(head: TileCoordinates, direction: Direction) -> Self {
         Self {
             head,
+            tail: RingBuffer::new(),
             direction,
             until_next_step: Self::step_interval(),
+            is_growing: false,
         }
     }
 
@@ -232,9 +294,19 @@ impl Snake {
         self.head
     }
 
+    fn tail(&self) -> &RingBuffer<TileCoordinates> {
+        &self.tail
+    }
+
     fn tick(&mut self) {
         if self.until_next_step.is_zero() {
             self.until_next_step = Self::step_interval();
+            self.tail.push(self.head);
+            if self.is_growing {
+                self.is_growing = false;
+            } else {
+                self.tail.pop();
+            }
             match self.direction {
                 Direction::Up => self.head.row -= 1,
                 Direction::Left => self.head.column -= 1,
@@ -246,7 +318,7 @@ impl Snake {
     }
 
     fn grow(&mut self) {
-        // Implement snake growth logic here
+        self.is_growing = true;
     }
 
     fn step_interval() -> Time {
@@ -278,7 +350,8 @@ impl World {
 }
 
 fn render_world(world: &World) {
-    write_snake(world.snake.head());
+    write_snake_head(world.snake.head());
+    write_snake_tail(world.snake.tail().iter());
     write_food(world.food);
 }
 
