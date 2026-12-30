@@ -20,6 +20,11 @@ const PPU_SCROLL_RESET: u8 = 0;
 const PPU_ADDR_HIGH_BYTE_SHIFT: u32 = 8;
 const PPU_STATUS_NOT_IN_VBLANK: u8 = 0;
 
+const CONTROLLER_PORT_1: *mut u8 = 0x4016 as *mut u8;
+const CONTROLLER_STROBE_ON: u8 = 1;
+const CONTROLLER_STROBE_OFF: u8 = 0;
+const CONTROLLER_BUTTON_PRESSED: u8 = 1;
+
 const PALETTE_BACKGROUND_ADDRESS: u16 = 0x3f00;
 const NAMETABLE_A_ADDRESS: u16 = 0x2000;
 const NAMETABLE_WIDTH: u16 = 32;
@@ -53,9 +58,32 @@ const ASCII_NINE: u8 = b'9';
 const SCREEN_WIDTH: u8 = 32;
 const SCREEN_HEIGHT: u8 = 30;
 
-fn wait_vblank() {
+#[derive(Default)]
+struct Input {
+    pub up: bool,
+    pub left: bool,
+    pub down: bool,
+    pub right: bool,
+}
+
+fn wait_vblank(input: &mut Input) {
     // I/O: poll PPU_STATUS until the vertical blank flag is set.
     unsafe { while read_volatile(PPU_STATUS) & PPU_STATUS_VBLANK == PPU_STATUS_NOT_IN_VBLANK {} }
+
+    // I/O: latch controller state, then read A, B, Select, Start, Up, Down, Left, Right.
+    unsafe {
+        write_volatile(CONTROLLER_PORT_1, CONTROLLER_STROBE_ON);
+        write_volatile(CONTROLLER_PORT_1, CONTROLLER_STROBE_OFF);
+
+        let _ = read_volatile(CONTROLLER_PORT_1);
+        let _ = read_volatile(CONTROLLER_PORT_1);
+        let _ = read_volatile(CONTROLLER_PORT_1);
+        let _ = read_volatile(CONTROLLER_PORT_1);
+        input.up = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
+        input.down = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
+        input.left = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
+        input.right = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
+    }
 }
 
 fn set_ppu_addr(addr: u16) {
@@ -282,6 +310,10 @@ impl Snake {
 
     fn tail(&self) -> &RingBuffer<WorldCoordinates> {
         &self.tail
+    }
+
+    fn set_direction(&mut self, direction: Direction) {
+        self.direction = direction;
     }
 
     fn collides_with(&self, coord: WorldCoordinates) -> bool {
@@ -599,10 +631,23 @@ fn write_screen_buffer_updates(updates: &[TileUpdate]) {
     }
 }
 
+fn handle_input(world: &mut World, input: &Input) {
+    if input.up {
+        world.snake.set_direction(Direction::Up);
+    } else if input.down {
+        world.snake.set_direction(Direction::Down);
+    } else if input.left {
+        world.snake.set_direction(Direction::Left);
+    } else if input.right {
+        world.snake.set_direction(Direction::Right);
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     disable_rendering();
-    wait_vblank();
+    let mut input = Input::default();
+    wait_vblank(&mut input);
     write_palette();
     clear_nametable();
     let mut frame_count = [ASCII_ZERO; FRAME_COUNT_DIGITS];
@@ -630,11 +675,13 @@ pub extern "C" fn main() -> i32 {
         write_frame_count(&mut screen_buffer, &frame_count, &mut changes);
         changes.prepare_updates(&screen_buffer);
         if changes.count == 0 {
-            wait_vblank();
+            wait_vblank(&mut input);
+            handle_input(&mut world, &input);
         } else {
             // Limit PPU writes to the time available during vertical blank.
             for batch in changes.tiles[..changes.count].chunks(MAX_TILE_UPDATES) {
-                wait_vblank();
+                wait_vblank(&mut input);
+                handle_input(&mut world, &input);
                 write_screen_buffer_updates(batch);
                 reset_scroll();
             }
@@ -651,7 +698,8 @@ fn write_line_number(line: u32) {
     }
 
     disable_rendering();
-    wait_vblank();
+    let mut input = Input::default();
+    wait_vblank(&mut input);
     clear_nametable();
     write_tiles(
         TileCoordinates::new(SCREEN_HEIGHT - 1, SCREEN_WIDTH - FRAME_COUNT_DIGITS as u8),
