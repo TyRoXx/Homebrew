@@ -95,6 +95,22 @@ fn clear_nametable() {
     }
 }
 
+struct RandomNumberGenerator {
+    state: u32,
+}
+
+impl RandomNumberGenerator {
+    fn new(seed: u32) -> Self {
+        Self { state: seed }
+    }
+
+    fn next_u8(&mut self, max: u8) -> u8 {
+        // AI generated pseudorandom number generation using a linear congruential generator.
+        self.state = self.state.wrapping_mul(1664525).wrapping_add(1013904223);
+        (self.state % (max + 1) as u32) as u8
+    }
+}
+
 #[derive(Copy, Clone)]
 struct TileIndex(u8);
 
@@ -102,9 +118,13 @@ impl TileIndex {
     fn head() -> Self {
         Self(b'S')
     }
+
+    fn food() -> Self {
+        Self(b'F')
+    }
 }
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, PartialEq)]
 struct TileCoordinates {
     row: u8,
     column: u8,
@@ -142,6 +162,10 @@ fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
 
 fn write_snake(head: TileCoordinates) {
     write_tiles(head, core::iter::once(TileIndex::head()));
+}
+
+fn write_food(coords: TileCoordinates) {
+    write_tiles(coords, core::iter::once(TileIndex::food()));
 }
 
 fn reset_scroll() {
@@ -221,27 +245,41 @@ impl Snake {
         self.until_next_step.decrement();
     }
 
+    fn grow(&mut self) {
+        // Implement snake growth logic here
+    }
+
     fn step_interval() -> Time {
         Time::new(60)
     }
 }
 
 struct World {
+    size: TileCoordinates,
     snake: Snake,
+    food: TileCoordinates,
 }
 
 impl World {
-    fn new(snake: Snake) -> Self {
-        Self { snake }
+    fn new(size: TileCoordinates, snake: Snake, food: TileCoordinates) -> Self {
+        Self { size, snake, food }
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, rng: &mut RandomNumberGenerator) {
         self.snake.tick();
+        if self.snake.head() == self.food {
+            self.snake.grow();
+            self.food = TileCoordinates {
+                row: rng.next_u8(self.size.row - 1) as u8,
+                column: rng.next_u8(self.size.column - 1) as u8,
+            };
+        }
     }
 }
 
 fn render_world(world: &World) {
     write_snake(world.snake.head());
+    write_food(world.food);
 }
 
 #[no_mangle]
@@ -256,14 +294,19 @@ pub extern "C" fn main() -> i32 {
     reset_scroll();
     unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
 
-    let mut world = World::new(Snake::new(
-        TileCoordinates { row: 3, column: 2 },
-        Direction::Right,
-    ));
+    let mut rng = RandomNumberGenerator::new(12345);
+    let mut world = World::new(
+        TileCoordinates {
+            row: 32,
+            column: 30,
+        },
+        Snake::new(TileCoordinates { row: 3, column: 2 }, Direction::Right),
+        TileCoordinates { row: 3, column: 7 },
+    );
 
     loop {
         increment_frame_count(&mut frame_count);
-        world.tick();
+        world.tick(&mut rng);
         wait_vblank();
         render_world(&world);
         write_frame_count(&frame_count);
