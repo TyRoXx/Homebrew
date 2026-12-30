@@ -4,66 +4,104 @@
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
-const PPUCTRL: *mut u8 = 0x2000 as *mut u8;
-const PPUMASK: *mut u8 = 0x2001 as *mut u8;
-const PPUSTATUS: *const u8 = 0x2002 as *const u8;
-const PPUSCROLL: *mut u8 = 0x2005 as *mut u8;
-const PPUADDR: *mut u8 = 0x2006 as *mut u8;
-const PPUDATA: *mut u8 = 0x2007 as *mut u8;
+// NES PPU register addresses.
+const PPU_CTRL: *mut u8 = 0x2000 as *mut u8;
+const PPU_MASK: *mut u8 = 0x2001 as *mut u8;
+const PPU_STATUS: *const u8 = 0x2002 as *const u8;
+const PPU_SCROLL: *mut u8 = 0x2005 as *mut u8;
+const PPU_ADDR: *mut u8 = 0x2006 as *mut u8;
+const PPU_DATA: *mut u8 = 0x2007 as *mut u8;
+
+const PPU_STATUS_VBLANK: u8 = 0x80;
+const PPU_MASK_SHOW_BACKGROUND: u8 = 0x0a;
+const PPU_CTRL_DISABLED: u8 = 0;
+const PPU_MASK_DISABLED: u8 = 0;
+const PPU_SCROLL_RESET: u8 = 0;
+const PPU_ADDR_HIGH_BYTE_SHIFT: u32 = 8;
+const PPU_STATUS_NOT_IN_VBLANK: u8 = 0;
+
+const PALETTE_BACKGROUND_ADDRESS: u16 = 0x3f00;
+const NAMETABLE_A_ADDRESS: u16 = 0x2000;
+const NAMETABLE_WIDTH: u16 = 32;
+const NAMETABLE_TILE_COUNT: u16 = 960;
+const NAMETABLE_ATTRIBUTE_COUNT: u8 = 64;
+const BLANK_TILE_INDEX: u8 = b' ';
+const PALETTE_ATTRIBUTE_CLEAR: u8 = 0;
+const MESSAGE_ROW: u16 = 14;
+const MESSAGE_COLUMN: u16 = 8;
+
+const CHR_ROM_SIZE: usize = 8192;
 
 // The tiles in Alpha.chr are laid out in ASCII order.
 #[used]
 #[link_section = ".chr_rom"]
-static CHR: [u8; 8192] = *include_bytes!("../Alpha.chr");
+static CHR: [u8; CHR_ROM_SIZE] = *include_bytes!("../Alpha.chr");
 
-const PALETTE: [u8; 4] = [0x0f, 0x00, 0x10, 0x30];
+const PALETTE_LENGTH: usize = 4;
+const PALETTE_UNIVERSAL_BLACK: u8 = 0x0f;
+const PALETTE_GRAY: u8 = 0x00;
+const PALETTE_DARK_BLUE: u8 = 0x10;
+const PALETTE_WHITE: u8 = 0x30;
+const PALETTE: [u8; PALETTE_LENGTH] = [
+    PALETTE_UNIVERSAL_BLACK,
+    PALETTE_GRAY,
+    PALETTE_DARK_BLUE,
+    PALETTE_WHITE,
+];
 const MESSAGE: &[u8] = b"HELLO FROM RUST!";
 
 fn wait_vblank() {
-    unsafe { while read_volatile(PPUSTATUS) & 0x80 == 0 {} }
+    // I/O: poll PPU_STATUS until the vertical blank flag is set.
+    unsafe { while read_volatile(PPU_STATUS) & PPU_STATUS_VBLANK == PPU_STATUS_NOT_IN_VBLANK {} }
 }
 
 fn set_ppu_addr(addr: u16) {
     unsafe {
-        read_volatile(PPUSTATUS);
-        write_volatile(PPUADDR, (addr >> 8) as u8);
-        write_volatile(PPUADDR, addr as u8);
+        // I/O: reset the PPU address latch and write the address MSB, then LSB.
+        read_volatile(PPU_STATUS);
+        write_volatile(PPU_ADDR, (addr >> PPU_ADDR_HIGH_BYTE_SHIFT) as u8);
+        write_volatile(PPU_ADDR, addr as u8);
     }
 }
 
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     unsafe {
-        write_volatile(PPUCTRL, 0);
-        write_volatile(PPUMASK, 0);
+        // I/O: disable rendering while initializing PPU memory.
+        write_volatile(PPU_CTRL, PPU_CTRL_DISABLED);
+        write_volatile(PPU_MASK, PPU_MASK_DISABLED);
     }
     wait_vblank();
 
-    set_ppu_addr(0x3f00);
+    // I/O: write the background palette to PPU memory.
+    set_ppu_addr(PALETTE_BACKGROUND_ADDRESS);
     for &color in PALETTE.iter() {
-        unsafe { write_volatile(PPUDATA, color) };
+        unsafe { write_volatile(PPU_DATA, color) };
     }
 
-    // Power-on VRAM contents are undefined: blank the tiles, then the 64 attribute bytes.
-    set_ppu_addr(0x2000);
-    for _ in 0..960u16 {
-        unsafe { write_volatile(PPUDATA, b' ') };
+    // Power-on VRAM contents are undefined: blank the tiles, then clear the attribute bytes.
+    set_ppu_addr(NAMETABLE_A_ADDRESS);
+    // I/O: fill nametable tile indices with the blank tile.
+    for _ in 0..NAMETABLE_TILE_COUNT {
+        unsafe { write_volatile(PPU_DATA, BLANK_TILE_INDEX) };
     }
-    for _ in 0..64u8 {
-        unsafe { write_volatile(PPUDATA, 0) };
+    // I/O: clear all nametable attribute bytes.
+    for _ in 0..NAMETABLE_ATTRIBUTE_COUNT {
+        unsafe { write_volatile(PPU_DATA, PALETTE_ATTRIBUTE_CLEAR) };
     }
 
-    // Row 14, column 8 of nametable A.
-    set_ppu_addr(0x2000 + 14 * 32 + 8);
+    // I/O: write the message at the configured nametable row and column.
+    set_ppu_addr(NAMETABLE_A_ADDRESS + MESSAGE_ROW * NAMETABLE_WIDTH + MESSAGE_COLUMN);
     for &c in MESSAGE.iter() {
-        unsafe { write_volatile(PPUDATA, c) };
+        unsafe { write_volatile(PPU_DATA, c) };
     }
 
     unsafe {
-        read_volatile(PPUSTATUS);
-        write_volatile(PPUSCROLL, 0);
-        write_volatile(PPUSCROLL, 0);
-        write_volatile(PPUMASK, 0x0a);
+        // I/O: reset the scroll latch, set the origin, and enable the background.
+        read_volatile(PPU_STATUS);
+        write_volatile(PPU_SCROLL, PPU_SCROLL_RESET);
+        write_volatile(PPU_SCROLL, PPU_SCROLL_RESET);
+        write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND);
     }
 
     loop {}
