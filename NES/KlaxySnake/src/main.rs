@@ -271,16 +271,28 @@ enum Direction {
     Right,
 }
 
+#[derive(Copy, Clone, PartialEq, Default)]
+struct WorldCoordinates {
+    row: u8,
+    column: u8,
+}
+
+impl WorldCoordinates {
+    fn new(row: u8, column: u8) -> Self {
+        Self { row, column }
+    }
+}
+
 struct Snake {
-    head: TileCoordinates,
-    tail: RingBuffer<TileCoordinates>,
+    head: WorldCoordinates,
+    tail: RingBuffer<WorldCoordinates>,
     direction: Direction,
     until_next_step: Time,
     is_growing: bool,
 }
 
 impl Snake {
-    fn new(head: TileCoordinates, direction: Direction) -> Self {
+    fn new(head: WorldCoordinates, direction: Direction) -> Self {
         Self {
             head,
             tail: RingBuffer::new(),
@@ -290,11 +302,11 @@ impl Snake {
         }
     }
 
-    fn head(&self) -> TileCoordinates {
+    fn head(&self) -> WorldCoordinates {
         self.head
     }
 
-    fn tail(&self) -> &RingBuffer<TileCoordinates> {
+    fn tail(&self) -> &RingBuffer<WorldCoordinates> {
         &self.tail
     }
 
@@ -327,13 +339,13 @@ impl Snake {
 }
 
 struct World {
-    size: TileCoordinates,
+    size: WorldCoordinates,
     snake: Snake,
-    food: TileCoordinates,
+    food: WorldCoordinates,
 }
 
 impl World {
-    fn new(size: TileCoordinates, snake: Snake, food: TileCoordinates) -> Self {
+    fn new(size: WorldCoordinates, snake: Snake, food: WorldCoordinates) -> Self {
         Self { size, snake, food }
     }
 
@@ -341,7 +353,7 @@ impl World {
         self.snake.tick();
         if self.snake.head() == self.food {
             self.snake.grow();
-            self.food = TileCoordinates {
+            self.food = WorldCoordinates {
                 row: rng.next_u8(self.size.row - 1) as u8,
                 column: rng.next_u8(self.size.column - 1) as u8,
             };
@@ -349,10 +361,21 @@ impl World {
     }
 }
 
+fn world_to_tile_coordinates(world: WorldCoordinates) -> TileCoordinates {
+    let offset = TileCoordinates::new(2, 0);
+    TileCoordinates::new(world.row + offset.row, world.column + offset.column)
+}
+
 fn render_world(world: &World) {
-    write_snake_head(world.snake.head());
-    write_snake_tail(world.snake.tail().iter());
-    write_food(world.food);
+    write_snake_head(world_to_tile_coordinates(world.snake.head()));
+    write_snake_tail(
+        world
+            .snake
+            .tail()
+            .iter()
+            .map(|wc| world_to_tile_coordinates(wc)),
+    );
+    write_food(world_to_tile_coordinates(world.food));
 }
 
 #[no_mangle]
@@ -369,12 +392,12 @@ pub extern "C" fn main() -> i32 {
 
     let mut rng = RandomNumberGenerator::new(12345);
     let mut world = World::new(
-        TileCoordinates {
-            row: 32,
+        WorldCoordinates {
+            row: 31,
             column: 30,
         },
-        Snake::new(TileCoordinates { row: 3, column: 2 }, Direction::Right),
-        TileCoordinates { row: 3, column: 7 },
+        Snake::new(WorldCoordinates { row: 3, column: 2 }, Direction::Right),
+        WorldCoordinates { row: 3, column: 7 },
     );
 
     loop {
