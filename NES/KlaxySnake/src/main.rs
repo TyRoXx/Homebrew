@@ -64,6 +64,7 @@ struct Input {
     pub left: bool,
     pub down: bool,
     pub right: bool,
+    pub start: bool,
 }
 
 fn wait_vblank(input: &mut Input) {
@@ -78,7 +79,7 @@ fn wait_vblank(input: &mut Input) {
         let _ = read_volatile(CONTROLLER_PORT_1);
         let _ = read_volatile(CONTROLLER_PORT_1);
         let _ = read_volatile(CONTROLLER_PORT_1);
-        let _ = read_volatile(CONTROLLER_PORT_1);
+        input.start = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
         input.up = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
         input.down = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
         input.left = read_volatile(CONTROLLER_PORT_1) & CONTROLLER_BUTTON_PRESSED != 0;
@@ -385,24 +386,52 @@ struct World {
 }
 
 impl World {
-    fn new(size: WorldCoordinates, snake: Snake, food: WorldCoordinates) -> Self {
-        Self { size, snake, food }
+    fn new(size: WorldCoordinates, rng: &mut RandomNumberGenerator) -> Self {
+        let snake = Self::generate_snake(size);
+        let mut world = Self {
+            size,
+            snake,
+            food: WorldCoordinates { row: 0, column: 0 },
+        };
+        world.respawn_food(rng);
+        world
     }
 
     fn tick(&mut self, rng: &mut RandomNumberGenerator) {
         self.snake.tick(&self.size);
         if self.snake.head() == self.food {
             self.snake.grow();
-            loop {
-                let candidate = WorldCoordinates {
-                    row: rng.next_u8(self.size.row - 1) as u8,
-                    column: rng.next_u8(self.size.column - 1) as u8,
-                };
-                if !self.snake.collides_with(candidate) {
-                    self.food = candidate;
-                    break;
-                }
+            self.respawn_food(rng);
+        }
+    }
+
+    fn respawn_food(&mut self, rng: &mut RandomNumberGenerator) {
+        loop {
+            let candidate = WorldCoordinates {
+                row: rng.next_u8(self.size.row - 1) as u8,
+                column: rng.next_u8(self.size.column - 1) as u8,
+            };
+            if !self.snake.collides_with(candidate) {
+                self.food = candidate;
+                break;
             }
+        }
+    }
+
+    fn generate_snake(world_size: WorldCoordinates) -> Snake {
+        Snake::new(
+            WorldCoordinates {
+                row: world_size.row / 2,
+                column: world_size.column / 2,
+            },
+            Direction::Right,
+        )
+    }
+
+    fn reset_if_dead(&mut self, rng: &mut RandomNumberGenerator) {
+        if self.snake.is_dead {
+            self.snake = Self::generate_snake(self.size);
+            self.respawn_food(rng);
         }
     }
 }
@@ -631,7 +660,7 @@ fn write_screen_buffer_updates(updates: &[TileUpdate]) {
     }
 }
 
-fn handle_input(world: &mut World, input: &Input) {
+fn handle_input(world: &mut World, input: &Input, rng: &mut RandomNumberGenerator) {
     if input.up {
         world.snake.set_direction(Direction::Up);
     } else if input.down {
@@ -640,6 +669,8 @@ fn handle_input(world: &mut World, input: &Input) {
         world.snake.set_direction(Direction::Left);
     } else if input.right {
         world.snake.set_direction(Direction::Right);
+    } else if input.start {
+        world.reset_if_dead(rng);
     }
 }
 
@@ -660,8 +691,7 @@ pub extern "C" fn main() -> i32 {
             row: SCREEN_HEIGHT - 1,
             column: SCREEN_WIDTH,
         },
-        Snake::new(WorldCoordinates { row: 3, column: 2 }, Direction::Right),
-        WorldCoordinates { row: 3, column: 7 },
+        &mut rng,
     );
     let mut screen_buffer = ScreenBuffer::new();
     let mut changes = ScreenChanges::new();
@@ -671,17 +701,16 @@ pub extern "C" fn main() -> i32 {
         render_world(&mut screen_buffer, &world, true, &mut changes);
         increment_frame_count(&mut frame_count);
         world.tick(&mut rng);
+        handle_input(&mut world, &input, &mut rng);
         render_world(&mut screen_buffer, &world, false, &mut changes);
         write_frame_count(&mut screen_buffer, &frame_count, &mut changes);
         changes.prepare_updates(&screen_buffer);
         if changes.count == 0 {
             wait_vblank(&mut input);
-            handle_input(&mut world, &input);
         } else {
             // Limit PPU writes to the time available during vertical blank.
             for batch in changes.tiles[..changes.count].chunks(MAX_TILE_UPDATES) {
                 wait_vblank(&mut input);
-                handle_input(&mut world, &input);
                 write_screen_buffer_updates(batch);
                 reset_scroll();
             }
