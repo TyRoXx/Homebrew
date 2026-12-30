@@ -41,3 +41,13 @@ it runs `setup.sh`, builds the ROM and checks the iNES header and embedded CHR.
 math and static buffers. `Alpha.chr` has tiles in ASCII order.
 The ROM was verified to be a valid iNES image with the CHR data embedded.
 The frame counter was also verified in the FCEUX emulator.
+
+To check rendering, frame timing, and snake movement with FCEUX and Xvfb:
+
+```sh
+result="$(mktemp)"
+NES_CHR="$PWD/Alpha.chr" NES_TEST_RESULT="$result" timeout 60 xvfb-run -a fceux \
+  --no-config 1 --sound 0 --loadlua "$PWD/tests/render.lua" "$PWD/KlaxySnake.nes"
+grep -Fx PASS "$result"
+rm -f "$result"
+```

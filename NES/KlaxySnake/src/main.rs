@@ -47,10 +47,11 @@ const PALETTE: [u8; PALETTE_LENGTH] = [
 ];
 const FRAME_COUNT_ROW: u8 = 1;
 const FRAME_COUNT_COLUMN: u8 = 0;
-const FRAME_COUNT_LABEL: &[u8] = b"FRAME ";
 const FRAME_COUNT_DIGITS: usize = 5;
 const ASCII_ZERO: u8 = b'0';
 const ASCII_NINE: u8 = b'9';
+const SCREEN_WIDTH: u8 = 32;
+const SCREEN_HEIGHT: u8 = 30;
 
 fn wait_vblank() {
     // I/O: poll PPU_STATUS until the vertical blank flag is set.
@@ -111,12 +112,12 @@ impl RandomNumberGenerator {
     }
 }
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, PartialEq)]
 struct TileIndex(u8);
 
 impl TileIndex {
     fn head() -> Self {
-        Self(b'S')
+        Self(b'H')
     }
 
     fn tail() -> Self {
@@ -145,37 +146,6 @@ fn write_tiles<I: Iterator<Item = TileIndex>>(coords: TileCoordinates, tiles: I)
     for tile in tiles {
         unsafe { write_volatile(PPU_DATA, tile.0) };
     }
-}
-
-fn write_frame_count_label() {
-    write_tiles(
-        TileCoordinates::new(FRAME_COUNT_ROW, FRAME_COUNT_COLUMN),
-        FRAME_COUNT_LABEL.iter().copied().map(TileIndex),
-    );
-}
-
-fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
-    write_tiles(
-        TileCoordinates::new(
-            FRAME_COUNT_ROW,
-            FRAME_COUNT_COLUMN + FRAME_COUNT_LABEL.len() as u8,
-        ),
-        digits.iter().copied().map(TileIndex),
-    );
-}
-
-fn write_snake_head(head: TileCoordinates) {
-    write_tiles(head, core::iter::once(TileIndex::head()));
-}
-
-fn write_snake_tail<I: Iterator<Item = TileCoordinates>>(tail: I) {
-    for coord in tail {
-        write_tiles(coord, core::iter::once(TileIndex::tail()));
-    }
-}
-
-fn write_food(coords: TileCoordinates) {
-    write_tiles(coords, core::iter::once(TileIndex::food()));
 }
 
 fn reset_scroll() {
@@ -216,8 +186,10 @@ impl Time {
     }
 }
 
+const RING_BUFFER_CAPACITY: usize = 8;
+
 struct RingBuffer<T> {
-    buffer: [T; 8],
+    buffer: [T; RING_BUFFER_CAPACITY],
     head: usize,
     tail: usize,
 }
@@ -225,7 +197,7 @@ struct RingBuffer<T> {
 impl<T: Copy + Default> RingBuffer<T> {
     fn new() -> Self {
         Self {
-            buffer: [T::default(); 8],
+            buffer: [T::default(); RING_BUFFER_CAPACITY],
             head: 0,
             tail: 0,
         }
@@ -233,9 +205,9 @@ impl<T: Copy + Default> RingBuffer<T> {
 
     fn push(&mut self, value: T) {
         self.buffer[self.head] = value;
-        self.head = (self.head + 1) % 8;
+        self.head = (self.head + 1) % RING_BUFFER_CAPACITY;
         if self.head == self.tail {
-            self.tail = (self.tail + 1) % 8;
+            self.tail = (self.tail + 1) % RING_BUFFER_CAPACITY;
         }
     }
 
@@ -244,7 +216,7 @@ impl<T: Copy + Default> RingBuffer<T> {
             None
         } else {
             let value = self.buffer[self.tail];
-            self.tail = (self.tail + 1) % 8;
+            self.tail = (self.tail + 1) % RING_BUFFER_CAPACITY;
             Some(value)
         }
     }
@@ -254,11 +226,11 @@ impl<T: Copy + Default> RingBuffer<T> {
         let count = if self.head >= self.tail {
             self.head - self.tail
         } else {
-            8 - self.tail + self.head
+            RING_BUFFER_CAPACITY - self.tail + self.head
         };
         (0..count).map(move |i| {
             let value = self.buffer[index];
-            index = (index + 1) % 8;
+            index = (index + 1) % RING_BUFFER_CAPACITY;
             value
         })
     }
@@ -361,21 +333,228 @@ impl World {
     }
 }
 
-fn world_to_tile_coordinates(world: WorldCoordinates) -> TileCoordinates {
-    let offset = TileCoordinates::new(2, 0);
-    TileCoordinates::new(world.row + offset.row, world.column + offset.column)
+fn world_to_screen_buffer_coordinates(world: WorldCoordinates) -> ScreenBufferCoordinates {
+    let offset = ScreenBufferCoordinates::new(2, 0);
+    ScreenBufferCoordinates::new(world.row + offset.row, world.column + offset.column)
 }
 
-fn render_world(world: &World) {
-    write_snake_head(world_to_tile_coordinates(world.snake.head()));
-    write_snake_tail(
-        world
-            .snake
-            .tail()
-            .iter()
-            .map(|wc| world_to_tile_coordinates(wc)),
+#[derive(Copy, Clone, PartialEq, Default)]
+struct ScreenBufferCoordinates {
+    row: u8,
+    column: u8,
+}
+
+impl ScreenBufferCoordinates {
+    fn new(row: u8, column: u8) -> Self {
+        Self { row, column }
+    }
+}
+
+struct ScreenBuffer {
+    /// in order to save memory, each byte stores two tiles (4 bits per tile)
+    tiles: [[u8; SCREEN_WIDTH as usize / 2]; SCREEN_HEIGHT as usize],
+}
+
+impl ScreenBuffer {
+    fn new() -> Self {
+        Self {
+            tiles: [[0; SCREEN_WIDTH as usize / 2]; SCREEN_HEIGHT as usize],
+        }
+    }
+
+    fn write(
+        &mut self,
+        tile: ScreenBufferCoordinates,
+        value: TileIndex,
+        changes: &mut ScreenChanges,
+    ) {
+        if tile.row < SCREEN_HEIGHT && tile.column < SCREEN_WIDTH {
+            let compressed = Self::compress_tile_index(value).unwrap();
+            let previous = self.read(tile).unwrap();
+            if previous == value {
+                return;
+            }
+            changes.record(tile, previous);
+            let byte_index = tile.column as usize / 2;
+            if tile.column % 2 == 0 {
+                self.tiles[tile.row as usize][byte_index] &= 0x0F;
+                self.tiles[tile.row as usize][byte_index] |= compressed << 4;
+            } else {
+                self.tiles[tile.row as usize][byte_index] &= 0xF0;
+                self.tiles[tile.row as usize][byte_index] |= compressed & 0x0F;
+            }
+        }
+    }
+
+    fn write_tiles(
+        &mut self,
+        start: ScreenBufferCoordinates,
+        tiles: impl Iterator<Item = TileIndex>,
+        changes: &mut ScreenChanges,
+    ) {
+        let mut current = start;
+        for tile in tiles {
+            self.write(current, tile, changes);
+            current.column += 1;
+        }
+    }
+
+    fn read(&self, tile: ScreenBufferCoordinates) -> Option<TileIndex> {
+        let byte_index = tile.column as usize / 2;
+        let compressed = if tile.column % 2 == 0 {
+            self.tiles[tile.row as usize][byte_index] >> 4
+        } else {
+            self.tiles[tile.row as usize][byte_index] & 0x0F
+        };
+        Self::uncompress_tile_index(compressed)
+    }
+
+    fn compress_tile_index(tile: TileIndex) -> Option<u8> {
+        match tile.0 {
+            b' ' => Some(0),
+            b'H' => Some(1),
+            b'T' => Some(2),
+            b'F' => Some(3),
+            b'0' => Some(4),
+            b'1' => Some(5),
+            b'2' => Some(6),
+            b'3' => Some(7),
+            b'4' => Some(8),
+            b'5' => Some(9),
+            b'6' => Some(10),
+            b'7' => Some(11),
+            b'8' => Some(12),
+            b'9' => Some(13),
+            _ => None,
+        }
+    }
+
+    fn uncompress_tile_index(compressed: u8) -> Option<TileIndex> {
+        match compressed {
+            0 => Some(TileIndex(b' ')),
+            1 => Some(TileIndex(b'H')),
+            2 => Some(TileIndex(b'T')),
+            3 => Some(TileIndex(b'F')),
+            4 => Some(TileIndex(b'0')),
+            5 => Some(TileIndex(b'1')),
+            6 => Some(TileIndex(b'2')),
+            7 => Some(TileIndex(b'3')),
+            8 => Some(TileIndex(b'4')),
+            9 => Some(TileIndex(b'5')),
+            10 => Some(TileIndex(b'6')),
+            11 => Some(TileIndex(b'7')),
+            12 => Some(TileIndex(b'8')),
+            13 => Some(TileIndex(b'9')),
+            _ => None,
+        }
+    }
+}
+
+fn write_frame_count(
+    screen_buffer: &mut ScreenBuffer,
+    digits: &[u8; FRAME_COUNT_DIGITS],
+    changes: &mut ScreenChanges,
+) {
+    screen_buffer.write_tiles(
+        ScreenBufferCoordinates::new(FRAME_COUNT_ROW, FRAME_COUNT_COLUMN),
+        digits.iter().copied().map(TileIndex),
+        changes,
     );
-    write_food(world_to_tile_coordinates(world.food));
+}
+
+fn render_world(
+    screen_buffer: &mut ScreenBuffer,
+    world: &World,
+    clear: bool,
+    changes: &mut ScreenChanges,
+) {
+    let blank = TileIndex(BLANK_TILE_INDEX);
+    screen_buffer.write(
+        world_to_screen_buffer_coordinates(world.snake.head()),
+        if clear { blank } else { TileIndex::head() },
+        changes,
+    );
+    for coord in world.snake.tail().iter() {
+        screen_buffer.write(
+            world_to_screen_buffer_coordinates(coord),
+            if clear { blank } else { TileIndex::tail() },
+            changes,
+        );
+    }
+    screen_buffer.write(
+        world_to_screen_buffer_coordinates(world.food),
+        if clear { blank } else { TileIndex::food() },
+        changes,
+    );
+}
+
+const MAX_TILE_UPDATES: usize = 8;
+const MAX_SCREEN_CHANGES: usize = FRAME_COUNT_DIGITS + 2 * (RING_BUFFER_CAPACITY + 1);
+
+#[derive(Copy, Clone)]
+struct TileUpdate {
+    coordinates: ScreenBufferCoordinates,
+    tile: TileIndex,
+}
+
+struct ScreenChanges {
+    tiles: [TileUpdate; MAX_SCREEN_CHANGES],
+    count: usize,
+}
+
+impl ScreenChanges {
+    fn new() -> Self {
+        Self {
+            tiles: [TileUpdate {
+                coordinates: ScreenBufferCoordinates::default(),
+                tile: TileIndex(BLANK_TILE_INDEX),
+            }; MAX_SCREEN_CHANGES],
+            count: 0,
+        }
+    }
+
+    fn record(&mut self, coordinates: ScreenBufferCoordinates, previous: TileIndex) {
+        // Keep the original value when a tile is cleared and redrawn in the same frame.
+        if self.tiles[..self.count]
+            .iter()
+            .any(|change| change.coordinates == coordinates)
+        {
+            return;
+        }
+        self.tiles[self.count] = TileUpdate {
+            coordinates,
+            tile: previous,
+        };
+        self.count += 1;
+    }
+
+    fn prepare_updates(&mut self, screen: &ScreenBuffer) {
+        let mut count = 0;
+        for index in 0..self.count {
+            let change = self.tiles[index];
+            let tile = screen.read(change.coordinates).unwrap();
+            if tile != change.tile {
+                self.tiles[count] = TileUpdate {
+                    coordinates: change.coordinates,
+                    tile,
+                };
+                count += 1;
+            }
+        }
+        self.count = count;
+    }
+}
+
+fn write_screen_buffer_updates(updates: &[TileUpdate]) {
+    for update in updates {
+        let coordinates = update.coordinates;
+        set_ppu_addr(
+            NAMETABLE_A_ADDRESS
+                + coordinates.row as u16 * NAMETABLE_WIDTH
+                + coordinates.column as u16,
+        );
+        unsafe { write_volatile(PPU_DATA, update.tile.0) };
+    }
 }
 
 #[no_mangle]
@@ -384,9 +563,7 @@ pub extern "C" fn main() -> i32 {
     wait_vblank();
     write_palette();
     clear_nametable();
-    write_frame_count_label();
     let mut frame_count = [ASCII_ZERO; FRAME_COUNT_DIGITS];
-    write_frame_count(&frame_count);
     reset_scroll();
     unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
 
@@ -399,18 +576,52 @@ pub extern "C" fn main() -> i32 {
         Snake::new(WorldCoordinates { row: 3, column: 2 }, Direction::Right),
         WorldCoordinates { row: 3, column: 7 },
     );
+    let mut screen_buffer = ScreenBuffer::new();
+    let mut changes = ScreenChanges::new();
 
     loop {
+        changes.count = 0;
+        render_world(&mut screen_buffer, &world, true, &mut changes);
         increment_frame_count(&mut frame_count);
         world.tick(&mut rng);
-        wait_vblank();
-        render_world(&world);
-        write_frame_count(&frame_count);
-        reset_scroll();
+        render_world(&mut screen_buffer, &world, false, &mut changes);
+        write_frame_count(&mut screen_buffer, &frame_count, &mut changes);
+        changes.prepare_updates(&screen_buffer);
+        if changes.count == 0 {
+            wait_vblank();
+        } else {
+            // Limit PPU writes to the time available during vertical blank.
+            for batch in changes.tiles[..changes.count].chunks(MAX_TILE_UPDATES) {
+                wait_vblank();
+                write_screen_buffer_updates(batch);
+                reset_scroll();
+            }
+        }
     }
 }
 
+fn write_line_number(line: u32) {
+    let mut digits = [ASCII_ZERO; FRAME_COUNT_DIGITS];
+    let mut value = line;
+    for digit in digits.iter_mut().rev() {
+        *digit = ASCII_ZERO + (value % 10) as u8;
+        value /= 10;
+    }
+
+    disable_rendering();
+    wait_vblank();
+    clear_nametable();
+    write_tiles(
+        TileCoordinates::new(SCREEN_HEIGHT - 1, SCREEN_WIDTH - FRAME_COUNT_DIGITS as u8),
+        digits.iter().copied().map(TileIndex),
+    );
+    reset_scroll();
+    unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
+}
+
 #[panic_handler]
-fn panic(_: &PanicInfo) -> ! {
+fn panic(info: &PanicInfo) -> ! {
+    let line = info.location().map_or(0, |location| location.line());
+    write_line_number(line);
     loop {}
 }
