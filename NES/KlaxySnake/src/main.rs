@@ -64,21 +64,23 @@ fn set_ppu_addr(addr: u16) {
     }
 }
 
-#[no_mangle]
-pub extern "C" fn main() -> i32 {
+fn disable_rendering() {
     unsafe {
         // I/O: disable rendering while initializing PPU memory.
         write_volatile(PPU_CTRL, PPU_CTRL_DISABLED);
         write_volatile(PPU_MASK, PPU_MASK_DISABLED);
     }
-    wait_vblank();
+}
 
+fn write_palette() {
     // I/O: write the background palette to PPU memory.
     set_ppu_addr(PALETTE_BACKGROUND_ADDRESS);
     for &color in PALETTE.iter() {
         unsafe { write_volatile(PPU_DATA, color) };
     }
+}
 
+fn clear_nametable() {
     // Power-on VRAM contents are undefined: blank the tiles, then clear the attribute bytes.
     set_ppu_addr(NAMETABLE_A_ADDRESS);
     // I/O: fill nametable tile indices with the blank tile.
@@ -89,13 +91,17 @@ pub extern "C" fn main() -> i32 {
     for _ in 0..NAMETABLE_ATTRIBUTE_COUNT {
         unsafe { write_volatile(PPU_DATA, PALETTE_ATTRIBUTE_CLEAR) };
     }
+}
 
+fn write_message() {
     // I/O: write the message at the configured nametable row and column.
     set_ppu_addr(NAMETABLE_A_ADDRESS + MESSAGE_ROW * NAMETABLE_WIDTH + MESSAGE_COLUMN);
     for &c in MESSAGE.iter() {
         unsafe { write_volatile(PPU_DATA, c) };
     }
+}
 
+fn enable_rendering() {
     unsafe {
         // I/O: reset the scroll latch, set the origin, and enable the background.
         read_volatile(PPU_STATUS);
@@ -103,6 +109,16 @@ pub extern "C" fn main() -> i32 {
         write_volatile(PPU_SCROLL, PPU_SCROLL_RESET);
         write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND);
     }
+}
+
+#[no_mangle]
+pub extern "C" fn main() -> i32 {
+    disable_rendering();
+    wait_vblank();
+    write_palette();
+    clear_nametable();
+    write_message();
+    enable_rendering();
 
     loop {}
 }
