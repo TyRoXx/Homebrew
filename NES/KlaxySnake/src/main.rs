@@ -282,7 +282,7 @@ impl Snake {
         &self.tail
     }
 
-    fn tick(&mut self) {
+    fn tick(&mut self, world_size: &WorldCoordinates) {
         if self.until_next_step.is_zero() {
             self.until_next_step = Self::step_interval();
             self.tail.push(self.head);
@@ -292,10 +292,34 @@ impl Snake {
                 self.tail.pop();
             }
             match self.direction {
-                Direction::Up => self.head.row -= 1,
-                Direction::Left => self.head.column -= 1,
-                Direction::Down => self.head.row += 1,
-                Direction::Right => self.head.column += 1,
+                Direction::Up => {
+                    if self.head.row == 0 {
+                        self.head.row = world_size.row - 1
+                    } else {
+                        self.head.row -= 1
+                    }
+                }
+                Direction::Left => {
+                    if self.head.column == 0 {
+                        self.head.column = world_size.column - 1
+                    } else {
+                        self.head.column -= 1
+                    }
+                }
+                Direction::Down => {
+                    if self.head.row == world_size.row - 1 {
+                        self.head.row = 0
+                    } else {
+                        self.head.row += 1
+                    }
+                }
+                Direction::Right => {
+                    if self.head.column == world_size.column - 1 {
+                        self.head.column = 0
+                    } else {
+                        self.head.column += 1
+                    }
+                }
             }
         }
         self.until_next_step.decrement();
@@ -306,7 +330,7 @@ impl Snake {
     }
 
     fn step_interval() -> Time {
-        Time::new(60)
+        Time::new(15)
     }
 }
 
@@ -322,7 +346,7 @@ impl World {
     }
 
     fn tick(&mut self, rng: &mut RandomNumberGenerator) {
-        self.snake.tick();
+        self.snake.tick(&self.size);
         if self.snake.head() == self.food {
             self.snake.grow();
             self.food = WorldCoordinates {
@@ -570,8 +594,8 @@ pub extern "C" fn main() -> i32 {
     let mut rng = RandomNumberGenerator::new(12345);
     let mut world = World::new(
         WorldCoordinates {
-            row: 31,
-            column: 30,
+            row: SCREEN_HEIGHT - 1,
+            column: SCREEN_WIDTH,
         },
         Snake::new(WorldCoordinates { row: 3, column: 2 }, Direction::Right),
         WorldCoordinates { row: 3, column: 7 },
