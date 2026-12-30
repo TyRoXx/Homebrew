@@ -95,8 +95,16 @@ fn clear_nametable() {
     }
 }
 
+#[derive(Copy, Clone)]
 struct TileIndex(u8);
 
+impl TileIndex {
+    fn head() -> Self {
+        Self(b'S')
+    }
+}
+
+#[derive(Copy, Clone)]
 struct TileCoordinates {
     row: u8,
     column: u8,
@@ -132,6 +140,10 @@ fn write_frame_count(digits: &[u8; FRAME_COUNT_DIGITS]) {
     );
 }
 
+fn write_snake(head: TileCoordinates) {
+    write_tiles(head, core::iter::once(TileIndex::head()));
+}
+
 fn reset_scroll() {
     unsafe {
         // PPU address writes also change the scroll state.
@@ -151,6 +163,69 @@ fn increment_frame_count(digits: &mut [u8; FRAME_COUNT_DIGITS]) {
     }
 }
 
+struct Time {
+    ticks: u16,
+}
+
+impl Time {
+    fn new(ticks: u16) -> Self {
+        Self { ticks }
+    }
+
+    fn is_zero(&self) -> bool {
+        self.ticks == 0
+    }
+
+    fn decrement(&mut self) {
+        assert!(self.ticks > 0);
+        self.ticks -= 1;
+    }
+}
+
+enum Direction {
+    Up,
+    Left,
+    Down,
+    Right,
+}
+
+struct World {
+    head: TileCoordinates,
+    direction: Direction,
+    until_next_step: Time,
+}
+
+impl World {
+    fn new(head: TileCoordinates, direction: Direction) -> Self {
+        Self {
+            head,
+            direction,
+            until_next_step: Self::step_interval(),
+        }
+    }
+
+    fn head(&self) -> TileCoordinates {
+        self.head
+    }
+
+    fn tick(&mut self) {
+        if self.until_next_step.is_zero() {
+            self.until_next_step = Self::step_interval();
+            match self.direction {
+                Direction::Up => self.head.row -= 1,
+                Direction::Left => self.head.column -= 1,
+                Direction::Down => self.head.row += 1,
+                Direction::Right => self.head.column += 1,
+            }
+        }
+        self.until_next_step.decrement();
+    }
+
+    fn step_interval() -> Time {
+        Time::new(60)
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     disable_rendering();
@@ -163,9 +238,13 @@ pub extern "C" fn main() -> i32 {
     reset_scroll();
     unsafe { write_volatile(PPU_MASK, PPU_MASK_SHOW_BACKGROUND) };
 
+    let mut world = World::new(TileCoordinates { row: 3, column: 2 }, Direction::Right);
+
     loop {
         increment_frame_count(&mut frame_count);
+        world.tick();
         wait_vblank();
+        write_snake(world.head());
         write_frame_count(&frame_count);
         reset_scroll();
     }
