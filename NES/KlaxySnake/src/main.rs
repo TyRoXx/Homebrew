@@ -282,6 +282,10 @@ impl Snake {
         &self.tail
     }
 
+    fn collides_with(&self, coord: WorldCoordinates) -> bool {
+        self.head == coord || self.tail.iter().any(|c| c == coord)
+    }
+
     fn tick(&mut self, world_size: &WorldCoordinates) {
         if self.until_next_step.is_zero() {
             self.until_next_step = Self::step_interval();
@@ -349,10 +353,16 @@ impl World {
         self.snake.tick(&self.size);
         if self.snake.head() == self.food {
             self.snake.grow();
-            self.food = WorldCoordinates {
-                row: rng.next_u8(self.size.row - 1) as u8,
-                column: rng.next_u8(self.size.column - 1) as u8,
-            };
+            loop {
+                let candidate = WorldCoordinates {
+                    row: rng.next_u8(self.size.row - 1) as u8,
+                    column: rng.next_u8(self.size.column - 1) as u8,
+                };
+                if !self.snake.collides_with(candidate) {
+                    self.food = candidate;
+                    break;
+                }
+            }
         }
     }
 }
