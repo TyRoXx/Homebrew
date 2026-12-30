@@ -45,8 +45,8 @@ const PALETTE: [u8; PALETTE_LENGTH] = [
     PALETTE_DARK_BLUE,
     PALETTE_WHITE,
 ];
-const FRAME_COUNT_ROW: u8 = 14;
-const FRAME_COUNT_COLUMN: u8 = 8;
+const FRAME_COUNT_ROW: u8 = 1;
+const FRAME_COUNT_COLUMN: u8 = 0;
 const FRAME_COUNT_LABEL: &[u8] = b"FRAME ";
 const FRAME_COUNT_DIGITS: usize = 5;
 const ASCII_ZERO: u8 = b'0';
