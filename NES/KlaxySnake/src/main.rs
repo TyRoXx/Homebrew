@@ -215,7 +215,7 @@ impl Time {
     }
 }
 
-const RING_BUFFER_CAPACITY: usize = 8;
+const RING_BUFFER_CAPACITY: usize = 27;
 
 struct RingBuffer<T> {
     buffer: [T; RING_BUFFER_CAPACITY],
@@ -375,7 +375,7 @@ impl Snake {
     }
 
     fn step_interval() -> Time {
-        Time::new(15)
+        Time::new(10)
     }
 }
 
