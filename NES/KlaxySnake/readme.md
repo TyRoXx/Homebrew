@@ -51,3 +51,9 @@ NES_CHR="$PWD/Alpha.chr" NES_TEST_RESULT="$result" timeout 60 xvfb-run -a fceux 
 grep -Fx PASS "$result"
 rm -f "$result"
 ```
+
+## VS Code
+
+```
+rustup component add --toolchain 1.87.0 rust-analyzer
+```
