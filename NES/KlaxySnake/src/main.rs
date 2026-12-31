@@ -206,7 +206,7 @@ impl Time {
     }
 }
 
-const RING_BUFFER_CAPACITY: usize = 27;
+const RING_BUFFER_CAPACITY: usize = 200;
 
 struct RingBuffer<T> {
     buffer: [T; RING_BUFFER_CAPACITY],
@@ -223,12 +223,15 @@ impl<T: Copy + Default> RingBuffer<T> {
         }
     }
 
-    fn push(&mut self, value: T) {
-        self.buffer[self.head] = value;
-        self.head = (self.head + 1) % RING_BUFFER_CAPACITY;
-        if self.head == self.tail {
-            self.tail = (self.tail + 1) % RING_BUFFER_CAPACITY;
+    fn try_push(&mut self, value: T) -> bool {
+        let next_head = (self.head + 1) % RING_BUFFER_CAPACITY;
+        if next_head == self.tail {
+            // Buffer is full, cannot push
+            return false;
         }
+        self.buffer[self.head] = value;
+        self.head = next_head;
+        true
     }
 
     fn pop(&mut self) -> Option<T> {
@@ -377,7 +380,9 @@ impl Snake {
             self.until_next_step = Self::step_interval();
             let had_tail = !self.tail.is_empty();
             let new_tail = self.head;
-            self.tail.push(new_tail);
+            if !self.tail.try_push(new_tail) {
+                todo!()
+            }
             let is_growing = self.is_growing;
             let removed_tail = if self.is_growing {
                 self.is_growing = false;
