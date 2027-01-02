@@ -57,3 +57,15 @@ rm -f "$result"
 ```
 rustup component add --toolchain 1.87.0 rust-analyzer
 ```
+
+Tests run as a native Linux x64 test harness, rather than for the NES target:
+
+```sh
+cargo test --target x86_64-unknown-linux-gnu
+```
+
+The workspace configures rust-analyzer's analysis and runnable commands to use
+this host target, so the `Run Test`/`Debug` test actions in VS Code use it
+without changing the default NES build target used by `cargo build` and
+`./build.sh`. The runnable target also applies to non-test run actions; build
+and run the NES ROM separately using `./build.sh` and an emulator.

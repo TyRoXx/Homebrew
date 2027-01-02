@@ -1,9 +1,13 @@
-#![no_std]
-#![no_main]
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 
 mod controls;
 
+#[cfg(test)]
+mod controls_tests;
+
 use controls::{Controls, Direction, Input, PlayerAction};
+#[cfg(not(test))]
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
@@ -691,6 +695,7 @@ fn process_io(
     }
 }
 
+#[cfg(not(test))]
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     disable_rendering();
@@ -733,6 +738,7 @@ pub extern "C" fn main() -> i32 {
     }
 }
 
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(info: &PanicInfo) -> ! {
     loop {}
