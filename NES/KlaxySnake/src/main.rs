@@ -1,6 +1,9 @@
 #![no_std]
 #![no_main]
 
+mod controls;
+
+use controls::{Controls, Direction, Input, PlayerAction};
 use core::panic::PanicInfo;
 use core::ptr::{read_volatile, write_volatile};
 
@@ -54,15 +57,6 @@ const ASCII_ZERO: u8 = b'0';
 const ASCII_NINE: u8 = b'9';
 const SCREEN_WIDTH: u8 = 32;
 const SCREEN_HEIGHT: u8 = 28;
-
-#[derive(Default, Clone, Copy)]
-struct Input {
-    pub up: bool,
-    pub left: bool,
-    pub down: bool,
-    pub right: bool,
-    pub start: bool,
-}
 
 fn wait_vblank(input: &mut Input) {
     // I/O: poll PPU_STATUS until the vertical blank flag is set.
@@ -260,25 +254,6 @@ impl<T: Copy + Default> RingBuffer<T> {
 
     fn is_empty(&self) -> bool {
         self.head == self.tail
-    }
-}
-
-#[derive(Copy, Clone, PartialEq)]
-enum Direction {
-    Up,
-    Left,
-    Down,
-    Right,
-}
-
-impl Direction {
-    fn opposite(&self) -> Self {
-        match self {
-            Self::Up => Self::Down,
-            Self::Down => Self::Up,
-            Self::Left => Self::Right,
-            Self::Right => Self::Left,
-        }
     }
 }
 
@@ -660,65 +635,6 @@ fn write_screen_buffer_updates(updates: &[TileUpdate]) {
                 + coordinates.column as u16,
         );
         unsafe { write_volatile(PPU_DATA, update.tile.0) };
-    }
-}
-
-enum PlayerAction {
-    Turn(Direction),
-    Reset,
-}
-
-struct Controls {
-    previous_direction: Option<Direction>,
-}
-
-impl Controls {
-    fn new() -> Self {
-        Self {
-            previous_direction: None,
-        }
-    }
-
-    fn process_input(&mut self, input: &Input) -> Option<PlayerAction> {
-        if input.start {
-            return Some(PlayerAction::Reset);
-        }
-        self.previous_direction = Self::find_new_direction(self.previous_direction, input);
-        self.previous_direction.map(PlayerAction::Turn)
-    }
-
-    fn find_new_direction(
-        previous_direction: Option<Direction>,
-        input: &Input,
-    ) -> Option<Direction> {
-        if let Some(direction) = previous_direction {
-            let mut new_input = *input;
-            match direction {
-                Direction::Up => new_input.up = false,
-                Direction::Down => new_input.down = false,
-                Direction::Left => new_input.left = false,
-                Direction::Right => new_input.right = false,
-            }
-            let direction_change = Self::input_to_direction(&new_input);
-            if direction_change.is_some() {
-                return direction_change;
-            }
-        }
-        Self::input_to_direction(input)
-    }
-
-    fn input_to_direction(input: &Input) -> Option<Direction> {
-        if input.up {
-            Some(Direction::Up)
-        } else if input.down {
-            Some(Direction::Down)
-        } else if input.left {
-            Some(Direction::Left)
-        } else if input.right {
-            Some(Direction::Right)
-        } else {
-            None
-        }
     }
 }
 
