@@ -57,8 +57,6 @@ const PALETTE: [u8; PALETTE_LENGTH] = [
     PALETTE_DARK_BLUE,
     PALETTE_WHITE,
 ];
-const ASCII_ZERO: u8 = b'0';
-const ASCII_NINE: u8 = b'9';
 const SCREEN_WIDTH: u8 = 32;
 const SCREEN_HEIGHT: u8 = 28;
 
@@ -157,25 +155,6 @@ impl TileIndex {
     }
 }
 
-#[derive(Copy, Clone, PartialEq, Default)]
-struct TileCoordinates {
-    row: u8,
-    column: u8,
-}
-
-impl TileCoordinates {
-    fn new(row: u8, column: u8) -> Self {
-        Self { row, column }
-    }
-}
-
-fn write_tiles<I: Iterator<Item = TileIndex>>(coords: TileCoordinates, tiles: I) {
-    set_ppu_addr(NAMETABLE_A_ADDRESS + coords.row as u16 * NAMETABLE_WIDTH + coords.column as u16);
-    for tile in tiles {
-        unsafe { write_volatile(PPU_DATA, tile.0) };
-    }
-}
-
 fn reset_scroll() {
     unsafe {
         // PPU address writes also change the scroll state.
@@ -249,7 +228,7 @@ impl<T: Copy + Default> RingBuffer<T> {
         } else {
             RING_BUFFER_CAPACITY - self.tail + self.head
         };
-        (0..count).map(move |i| {
+        (0..count).map(move |_| {
             let value = self.buffer[index];
             index = (index + 1) % RING_BUFFER_CAPACITY;
             value
@@ -280,7 +259,6 @@ enum WorldChange {
         to: WorldCoordinates,
         added_tail: Option<WorldCoordinates>,
         removed_tail: Option<WorldCoordinates>,
-        is_dead: bool,
     },
     RespawnFood {
         from: WorldCoordinates,
@@ -350,10 +328,6 @@ impl Snake {
 
     fn head(&self) -> WorldCoordinates {
         self.head
-    }
-
-    fn tail(&self) -> &RingBuffer<WorldCoordinates> {
-        &self.tail
     }
 
     fn set_direction(&mut self, direction: Direction) {
@@ -430,7 +404,6 @@ impl Snake {
                     None
                 },
                 removed_tail,
-                is_dead: self.is_dead,
             });
         }
         self.until_next_step.decrement();
@@ -477,10 +450,10 @@ impl World {
 
     fn respawn_food(&mut self, rng: &mut RandomNumberGenerator) -> WorldChange {
         loop {
-            let candidate = WorldCoordinates {
-                row: rng.next_u8(self.size.row - 1) as u8,
-                column: rng.next_u8(self.size.column - 1) as u8,
-            };
+            let candidate = WorldCoordinates::new(
+                rng.next_u8(self.size.row - 1) as u8,
+                rng.next_u8(self.size.column - 1) as u8,
+            );
             if !self.snake.collides_with(candidate) {
                 let old_position = self.food;
                 self.food = candidate;
@@ -592,7 +565,7 @@ fn translate_initial_state_to_screen_changes(world: &World, screen_changes: &mut
 }
 
 fn translate_world_changes_to_screen_changes(
-    mut world_changes: WorldChanges,
+    world_changes: WorldChanges,
     screen_changes: &mut ScreenChanges,
 ) {
     for change in world_changes {
@@ -602,7 +575,6 @@ fn translate_world_changes_to_screen_changes(
                 to,
                 added_tail,
                 removed_tail,
-                is_dead,
             } => {
                 if let Some(removed_tail) = removed_tail {
                     screen_changes.set_tile(
@@ -671,7 +643,7 @@ fn clear_screen(changes: &mut ScreenChanges) {
     let mut ignored_input = Input::default();
     for row in 0..SCREEN_HEIGHT {
         for column in 0..SCREEN_WIDTH {
-            if (!changes.has_space()) {
+            if !changes.has_space() {
                 changes.render(&mut ignored_input);
                 assert!(changes.has_space());
             }
@@ -695,9 +667,8 @@ fn process_io(
     }
 }
 
-#[cfg(not(test))]
-#[no_mangle]
-pub extern "C" fn main() -> i32 {
+#[allow(dead_code)]
+fn run_game() {
     disable_rendering();
     let mut controls = Controls::new();
     let mut input = Input::default();
@@ -739,7 +710,14 @@ pub extern "C" fn main() -> i32 {
 }
 
 #[cfg(not(test))]
+#[no_mangle]
+pub extern "C" fn main() -> i32 {
+    run_game();
+    0
+}
+
+#[cfg(not(test))]
 #[panic_handler]
-fn panic(info: &PanicInfo) -> ! {
+fn panic(_info: &PanicInfo) -> ! {
     loop {}
 }
