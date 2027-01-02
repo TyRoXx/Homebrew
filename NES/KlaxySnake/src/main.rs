@@ -55,7 +55,7 @@ const ASCII_NINE: u8 = b'9';
 const SCREEN_WIDTH: u8 = 32;
 const SCREEN_HEIGHT: u8 = 28;
 
-#[derive(Default)]
+#[derive(Default, Clone, Copy)]
 struct Input {
     pub up: bool,
     pub left: bool,
@@ -663,23 +663,85 @@ fn write_screen_buffer_updates(updates: &[TileUpdate]) {
     }
 }
 
+enum PlayerAction {
+    Turn(Direction),
+    Reset,
+}
+
+struct Controls {
+    previous_direction: Option<Direction>,
+}
+
+impl Controls {
+    fn new() -> Self {
+        Self {
+            previous_direction: None,
+        }
+    }
+
+    fn process_input(&mut self, input: &Input) -> Option<PlayerAction> {
+        if input.start {
+            return Some(PlayerAction::Reset);
+        }
+        self.previous_direction = Self::find_new_direction(self.previous_direction, input);
+        self.previous_direction.map(PlayerAction::Turn)
+    }
+
+    fn find_new_direction(
+        previous_direction: Option<Direction>,
+        input: &Input,
+    ) -> Option<Direction> {
+        if let Some(direction) = previous_direction {
+            let mut new_input = *input;
+            match direction {
+                Direction::Up => new_input.up = false,
+                Direction::Down => new_input.down = false,
+                Direction::Left => new_input.left = false,
+                Direction::Right => new_input.right = false,
+            }
+            let direction_change = Self::input_to_direction(&new_input);
+            if direction_change.is_some() {
+                return direction_change;
+            }
+        }
+        Self::input_to_direction(input)
+    }
+
+    fn input_to_direction(input: &Input) -> Option<Direction> {
+        if input.up {
+            Some(Direction::Up)
+        } else if input.down {
+            Some(Direction::Down)
+        } else if input.left {
+            Some(Direction::Left)
+        } else if input.right {
+            Some(Direction::Right)
+        } else {
+            None
+        }
+    }
+}
+
 enum InputOutcome {
     Continue,
     Reset,
 }
 
-fn handle_input(world: &mut World, input: &Input, rng: &mut RandomNumberGenerator) -> InputOutcome {
-    if input.up {
-        world.snake.set_direction(Direction::Up);
-    } else if input.down {
-        world.snake.set_direction(Direction::Down);
-    } else if input.left {
-        world.snake.set_direction(Direction::Left);
-    } else if input.right {
-        world.snake.set_direction(Direction::Right);
-    } else if input.start {
-        if world.reset_if_dead(rng) {
-            return InputOutcome::Reset;
+fn handle_input(
+    controls: &mut Controls,
+    world: &mut World,
+    input: &Input,
+    rng: &mut RandomNumberGenerator,
+) -> InputOutcome {
+    let action = controls.process_input(input);
+    if let Some(action) = action {
+        match action {
+            PlayerAction::Turn(direction) => world.snake.set_direction(direction),
+            PlayerAction::Reset => {
+                if world.reset_if_dead(rng) {
+                    return InputOutcome::Reset;
+                }
+            }
         }
     }
     InputOutcome::Continue
@@ -700,13 +762,14 @@ fn clear_screen(changes: &mut ScreenChanges) {
 }
 
 fn process_io(
+    controls: &mut Controls,
     input: &mut Input,
     world: &mut World,
     rng: &mut RandomNumberGenerator,
     changes: &mut ScreenChanges,
 ) {
     changes.render(input);
-    if let InputOutcome::Reset = handle_input(world, &input, rng) {
+    if let InputOutcome::Reset = handle_input(controls, world, &input, rng) {
         clear_screen(changes);
         translate_initial_state_to_screen_changes(world, changes);
     }
@@ -715,6 +778,7 @@ fn process_io(
 #[no_mangle]
 pub extern "C" fn main() -> i32 {
     disable_rendering();
+    let mut controls = Controls::new();
     let mut input = Input::default();
     wait_vblank(&mut input);
     write_palette();
@@ -732,12 +796,24 @@ pub extern "C" fn main() -> i32 {
     );
     let mut changes = ScreenChanges::new();
     translate_initial_state_to_screen_changes(&world, &mut changes);
-    process_io(&mut input, &mut world, &mut rng, &mut changes);
+    process_io(
+        &mut controls,
+        &mut input,
+        &mut world,
+        &mut rng,
+        &mut changes,
+    );
 
     loop {
         let world_changes = world.tick(&mut rng);
         translate_world_changes_to_screen_changes(world_changes, &mut changes);
-        process_io(&mut input, &mut world, &mut rng, &mut changes);
+        process_io(
+            &mut controls,
+            &mut input,
+            &mut world,
+            &mut rng,
+            &mut changes,
+        );
     }
 }
 
