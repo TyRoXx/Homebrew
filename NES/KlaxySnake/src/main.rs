@@ -263,11 +263,23 @@ impl<T: Copy + Default> RingBuffer<T> {
     }
 }
 
+#[derive(Copy, Clone, PartialEq)]
 enum Direction {
     Up,
     Left,
     Down,
     Right,
+}
+
+impl Direction {
+    fn opposite(&self) -> Self {
+        match self {
+            Self::Up => Self::Down,
+            Self::Down => Self::Up,
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
 }
 
 #[derive(Copy, Clone, PartialEq, Default)]
@@ -338,6 +350,7 @@ struct Snake {
     head: WorldCoordinates,
     tail: RingBuffer<WorldCoordinates>,
     direction: Direction,
+    last_step: Direction,
     until_next_step: Time,
     is_growing: bool,
     is_dead: bool,
@@ -349,6 +362,7 @@ impl Snake {
             head,
             tail: RingBuffer::new(),
             direction,
+            last_step: direction,
             until_next_step: Self::step_interval(),
             is_growing: false,
             is_dead: false,
@@ -364,6 +378,9 @@ impl Snake {
     }
 
     fn set_direction(&mut self, direction: Direction) {
+        if !self.tail.is_empty() && direction == self.last_step.opposite() {
+            return;
+        }
         self.direction = direction;
     }
 
@@ -421,6 +438,7 @@ impl Snake {
                     }
                 }
             }
+            self.last_step = self.direction;
             if self.tail.iter().any(|c| c == self.head) {
                 self.is_dead = true;
             }
